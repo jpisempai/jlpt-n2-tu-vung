@@ -1,0 +1,581 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Volume2,
+  Check,
+  X,
+  RotateCcw,
+  ArrowRight,
+  Flame,
+  Trophy,
+  Star,
+  Headphones,
+} from 'lucide-react';
+import { QuizDirection, VocabItem } from '../../types';
+import { shuffleArray } from '../../data/vocabData';
+import { speakJapanese } from '../../utils/tts';
+import { EmptyState } from '../EmptyState';
+
+interface QuizModeProps {
+  words: VocabItem[];
+  allWords: VocabItem[];
+  hardSet: Set<string>;
+  onToggleHard: (id: string) => void;
+  onResetFilters: () => void;
+}
+
+const DIRECTIONS: { id: QuizDirection; label: string }[] = [
+  { id: 'jp-vi', label: 'Nhật → Việt' },
+  { id: 'listen-vi', label: 'Nghe → Việt' },
+  { id: 'vi-jp', label: 'Việt → Nhật' },
+  { id: 'kanji-hira', label: 'Kanji → Hira' },
+  { id: 'hira-kanji', label: 'Hira → Kanji' },
+];
+
+const SESSION_SIZES: { value: number; label: string }[] = [
+  { value: 10, label: '10' },
+  { value: 20, label: '20' },
+  { value: 30, label: '30' },
+  { value: 0, label: 'Tất cả' },
+];
+
+interface QuizQuestion {
+  target: VocabItem;
+  options: VocabItem[];
+}
+
+function buildQuestions(
+  pool: VocabItem[],
+  fallbackPool: VocabItem[],
+  limit = 0
+): QuizQuestion[] {
+  const shuffledPool = shuffleArray(pool);
+  const ordered = limit > 0 && shuffledPool.length > limit ? shuffledPool.slice(0, limit) : shuffledPool;
+  const distractorSource = pool.length >= 4 ? pool : fallbackPool;
+  const n = distractorSource.length;
+
+  return ordered.map((target) => {
+    const picked: VocabItem[] = [];
+    const seen = new Set<string>([target.id]);
+    let attempts = 0;
+    const maxAttempts = Math.min(n * 3, 60);
+
+    while (picked.length < 3 && attempts < maxAttempts && n > 1) {
+      attempts += 1;
+      const c = distractorSource[Math.floor(Math.random() * n)];
+      if (!c || seen.has(c.id)) continue;
+      seen.add(c.id);
+      if (
+        !picked.some((p) => p.meaning === c.meaning || p.kanji === c.kanji) &&
+        c.meaning !== target.meaning &&
+        c.kanji !== target.kanji
+      ) {
+        picked.push(c);
+      }
+    }
+
+    if (picked.length < 3 && n > 1) {
+      for (let i = 0; i < n && picked.length < 3; i += 1) {
+        const c = distractorSource[i];
+        if (c && c.id !== target.id && !picked.some((p) => p.id === c.id)) {
+          picked.push(c);
+        }
+      }
+    }
+
+    return {
+      target,
+      options: shuffleArray([target, ...picked]),
+    };
+  });
+}
+
+export const QuizMode: React.FC<QuizModeProps> = ({
+  words,
+  allWords,
+  hardSet,
+  onToggleHard,
+  onResetFilters,
+}) => {
+  const [direction, setDirection] = useState<QuizDirection>('jp-vi');
+  const [sessionSize, setSessionSize] = useState<number>(20);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [qIndex, setQIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [wrongItems, setWrongItems] = useState<VocabItem[]>([]);
+  const [isFinished, setIsFinished] = useState(false);
+  const [reviewingWrong, setReviewingWrong] = useState(false);
+
+  const wordsSignature = useMemo(
+    () => `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}`,
+    [words]
+  );
+
+  const startSession = (source: VocabItem[], isWrongReview = false, limitOverride?: number) => {
+    const limit = isWrongReview ? 0 : limitOverride ?? sessionSize;
+    const built = buildQuestions(source, allWords, limit);
+    setQuestions(built);
+    setQIndex(0);
+    setSelectedId(null);
+    setScore(0);
+    setStreak(0);
+    setBestStreak(0);
+    setWrongItems([]);
+    setIsFinished(false);
+    setReviewingWrong(isWrongReview);
+  };
+
+  useEffect(() => {
+    if (words.length > 0) {
+      startSession(words, false, sessionSize);
+    } else {
+      setQuestions([]);
+    }
+  }, [wordsSignature, direction, sessionSize]);
+
+  const currentQ = questions[qIndex];
+  const isAnswered = selectedId !== null;
+  const isCorrect = currentQ && selectedId === currentQ.target.id;
+  const isListening = direction === 'listen-vi';
+
+  // Auto speak Japanese prompt (always auto-speak on listen-vi mode)
+  useEffect(() => {
+    if (!currentQ || isFinished) return;
+    if (!isListening && !autoSpeak) return;
+    if (
+      direction === 'jp-vi' ||
+      direction === 'listen-vi' ||
+      direction === 'kanji-hira' ||
+      direction === 'hira-kanji'
+    ) {
+      const t = window.setTimeout(() => {
+        speakJapanese(currentQ.target.kanji);
+      }, 180);
+      return () => clearTimeout(t);
+    }
+  }, [qIndex, direction, isFinished, autoSpeak, isListening, currentQ?.target.id]);
+
+  if (words.length === 0) {
+    return <EmptyState onResetFilters={onResetFilters} />;
+  }
+
+  const handleSelectOption = (option: VocabItem) => {
+    if (isAnswered || !currentQ) return;
+    setSelectedId(option.id);
+    if (option.id === currentQ.target.id) {
+      setScore((s) => s + 1);
+      setStreak((prev) => {
+        const next = prev + 1;
+        setBestStreak((b) => Math.max(b, next));
+        return next;
+      });
+    } else {
+      setStreak(0);
+      setWrongItems((prev) =>
+        prev.some((w) => w.id === currentQ.target.id)
+          ? prev
+          : [...prev, currentQ.target]
+      );
+    }
+    if (!isListening) {
+      speakJapanese(currentQ.target.kanji);
+    }
+  };
+
+  const handleNext = () => {
+    if (qIndex + 1 >= questions.length) {
+      setIsFinished(true);
+    } else {
+      setQIndex((i) => i + 1);
+      setSelectedId(null);
+    }
+  };
+
+  const renderOptionLabel = (item: VocabItem) => {
+    switch (direction) {
+      case 'jp-vi':
+      case 'listen-vi':
+        return { main: item.meaning, sub: '', isJp: false };
+      case 'vi-jp':
+        return { main: item.kanji, sub: item.hira, isJp: true };
+      case 'kanji-hira':
+        return { main: item.hira, sub: '', isJp: true };
+      case 'hira-kanji':
+        return { main: item.kanji, sub: '', isJp: true };
+    }
+  };
+
+  const renderPrompt = (target: VocabItem) => {
+    switch (direction) {
+      case 'jp-vi':
+        return { label: 'Chọn nghĩa tiếng Việt đúng', main: target.kanji, sub: target.hira, isJp: true };
+      case 'listen-vi':
+        return { label: 'Nghe phát âm và chọn nghĩa tiếng Việt đúng', main: target.kanji, sub: target.hira, isJp: true };
+      case 'vi-jp':
+        return {
+          label: 'Chọn từ tiếng Nhật tương ứng',
+          main: target.meaning,
+          sub: target.hanViet ? `Hán Việt: ${target.hanViet}` : '',
+          isJp: false,
+        };
+      case 'kanji-hira':
+        return { label: 'Chọn cách đọc Hiragana đúng', main: target.kanji, sub: '', isJp: true };
+      case 'hira-kanji':
+        return { label: 'Chọn chữ Kanji tương ứng', main: target.hira, sub: target.meaning, isJp: true };
+    }
+  };
+
+  if (isFinished) {
+    const accuracy = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+    return (
+      <div className="max-w-lg mx-auto bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 text-center animate-gentle-in">
+        <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-4">
+          <Trophy className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900">
+          {reviewingWrong ? 'Hoàn thành ôn lại câu sai' : 'Hoàn thành bài kiểm tra'}
+        </h2>
+        <p className="text-sm text-slate-500 mt-1">
+          Chiều hỏi: {DIRECTIONS.find((d) => d.id === direction)?.label}
+        </p>
+
+        <div className="grid grid-cols-3 gap-3 my-6 py-4 border-y border-slate-100">
+          <div>
+            <p className="text-2xl font-bold text-teal-700 tabular-nums">
+              {score}/{questions.length}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Điểm số</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-slate-900 tabular-nums">{accuracy}%</p>
+            <p className="text-xs text-slate-500 mt-0.5">Chính xác</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-amber-600 tabular-nums">{bestStreak}</p>
+            <p className="text-xs text-slate-500 mt-0.5">Streak cao nhất</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          {wrongItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => startSession(wrongItems, true)}
+              className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-amber-500 text-white hover:bg-amber-600 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Ôn lại câu sai ({wrongItems.length})</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => startSession(words, false, sessionSize)}
+            className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-teal-600 text-white hover:bg-teal-700 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Làm bài mới</span>
+          </button>
+        </div>
+
+        {wrongItems.length > 0 && (
+          <div className="mt-6 text-left pt-4 border-t border-slate-100 space-y-2">
+            <p className="text-xs font-semibold text-slate-500">Các từ cần xem lại</p>
+            {wrongItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 last:border-b-0"
+              >
+                <div className="min-w-0">
+                  <span className="font-jp font-semibold text-slate-900 mr-2">{item.kanji}</span>
+                  <span className="font-jp text-xs text-slate-500">{item.hira}</span>
+                  <p className="text-xs text-slate-600 truncate">{item.meaning}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakJapanese(item.kanji)}
+                  aria-label={`Nghe ${item.kanji}`}
+                  className="min-w-[38px] min-h-[38px] rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (!currentQ) return null;
+  const prompt = renderPrompt(currentQ.target);
+  const progressPct = ((qIndex + (isAnswered ? 1 : 0)) / questions.length) * 100;
+
+  return (
+    <div className="max-w-xl mx-auto space-y-4">
+      {/* Direction selector (5 directions incl. Listening) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl">
+        {DIRECTIONS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setDirection(d.id)}
+            className={`min-h-[38px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 flex items-center justify-center gap-1 transition-colors cursor-pointer flex-1 ${
+              direction === d.id
+                ? 'bg-white text-teal-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {d.id === 'listen-vi' && <Headphones className="w-3.5 h-3.5 shrink-0" />}
+            <span>{d.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Session size & stats row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="flex items-center gap-2.5 tabular-nums">
+          <span className="font-semibold text-slate-900">
+            Câu {qIndex + 1}/{questions.length}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>Điểm: {score}</span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+            <Flame className="w-3.5 h-3.5" />
+            {streak}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {words.length > 10 && (
+            <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
+              {SESSION_SIZES.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => setSessionSize(s.value)}
+                  className={`min-h-[28px] px-2 rounded-md text-[11px] font-medium tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
+                    sessionSize === s.value
+                      ? 'bg-white text-teal-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!isListening && (
+            <button
+              type="button"
+              onClick={() => setAutoSpeak((v) => !v)}
+              className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                autoSpeak ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              {autoSpeak ? 'Tự đọc: Bật' : 'Tự đọc: Tắt'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
+        <div
+          className="h-full bg-teal-500 rounded-full transition-all duration-300"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+
+      {/* Question Card */}
+      <div className="bg-white border border-slate-200/85 rounded-3xl p-6 sm:p-8 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <span className="text-xs font-medium text-slate-400">
+            {reviewingWrong ? 'Ôn câu sai · ' : ''}
+            {prompt.label}
+          </span>
+          <button
+            type="button"
+            onClick={() => onToggleHard(currentQ.target.id)}
+            aria-label="Đánh dấu từ khó"
+            className={`min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+              hardSet.has(currentQ.target.id)
+                ? 'bg-amber-50 text-amber-500'
+                : 'text-slate-300 hover:text-amber-500 hover:bg-slate-50'
+            }`}
+          >
+            <Star className={`w-4 h-4 ${hardSet.has(currentQ.target.id) ? 'fill-amber-500' : ''}`} />
+          </button>
+        </div>
+
+        {isListening && !isAnswered ? (
+          <div className="py-3 flex flex-col items-center gap-4">
+            <button
+              type="button"
+              onClick={() => speakJapanese(currentQ.target.kanji)}
+              aria-label="Phát lại âm thanh"
+              className="w-20 h-20 rounded-full bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 active:scale-95 flex items-center justify-center transition-all cursor-pointer shadow-xs"
+            >
+              <Volume2 className="w-9 h-9" />
+            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => speakJapanese(currentQ.target.kanji)}
+                className="min-h-[40px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>Nghe lại</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => speakJapanese(currentQ.target.kanji, { rate: 0.72 })}
+                className="min-h-[40px] px-4 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium transition-colors cursor-pointer"
+              >
+                Nghe chậm 0.7x
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              Mặt chữ sẽ hiện sau khi bạn chọn đáp án
+            </p>
+          </div>
+        ) : (
+          <>
+            <p
+              className={`font-semibold text-slate-900 leading-tight ${
+                prompt.isJp ? 'font-jp text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'
+              }`}
+            >
+              {prompt.main}
+            </p>
+
+            {prompt.sub && (
+              <p
+                className={`mt-2 text-sm text-slate-500 ${
+                  prompt.isJp && (direction === 'jp-vi' || direction === 'listen-vi')
+                    ? 'font-jp'
+                    : ''
+                }`}
+              >
+                {direction === 'jp-vi' && !isAnswered ? '' : prompt.sub}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => speakJapanese(currentQ.target.kanji)}
+                className="min-h-[40px] px-4 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>Nghe phát âm</span>
+              </button>
+              {isListening && (
+                <button
+                  type="button"
+                  onClick={() => speakJapanese(currentQ.target.kanji, { rate: 0.72 })}
+                  className="min-h-[40px] px-3.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium transition-colors cursor-pointer"
+                >
+                  0.7x
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Options */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {currentQ.options.map((opt) => {
+          const { main, sub, isJp } = renderOptionLabel(opt);
+          const isThisCorrect = opt.id === currentQ.target.id;
+          const isThisSelected = opt.id === selectedId;
+
+          let btnStyle =
+            'bg-white border-slate-200/90 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40';
+          if (isAnswered) {
+            if (isThisCorrect) {
+              btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+            } else if (isThisSelected) {
+              btnStyle = 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake';
+            } else {
+              btnStyle = 'bg-slate-50 border-slate-200/60 text-slate-400';
+            }
+          }
+
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              disabled={isAnswered}
+              onClick={() => handleSelectOption(opt)}
+              className={`min-h-[58px] px-4 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
+            >
+              <div className="min-w-0">
+                <p className={`font-medium leading-snug ${isJp ? 'font-jp text-lg' : 'text-sm sm:text-[15px]'}`}>
+                  {main}
+                </p>
+                {sub && isAnswered && (
+                  <p className="font-jp text-xs text-slate-500 mt-0.5">{sub}</p>
+                )}
+              </div>
+              {isAnswered && isThisCorrect && (
+                <Check className="w-5 h-5 text-emerald-600 shrink-0" />
+              )}
+              {isAnswered && isThisSelected && !isThisCorrect && (
+                <X className="w-5 h-5 text-rose-600 shrink-0" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Feedback & Next */}
+      {isAnswered && (
+        <div
+          className={`rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-gentle-in border ${
+            isCorrect
+              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50/80 border-rose-200 text-rose-900'
+          }`}
+        >
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm font-semibold">
+              {isCorrect ? 'Chính xác!' : 'Chưa đúng rồi'}
+              <span className="font-normal text-slate-700 ml-2">
+                {currentQ.target.kanji} ({currentQ.target.hira}) — {currentQ.target.meaning}
+              </span>
+            </p>
+            {currentQ.target.hanViet && (
+              <p className="text-xs text-slate-600">
+                Hán Việt: {currentQ.target.hanViet}
+                {currentQ.target.note ? ` · ${currentQ.target.note}` : ''}
+              </p>
+            )}
+            {isListening && currentQ.target.exampleJp && (
+              <button
+                type="button"
+                onClick={() => speakJapanese(currentQ.target.exampleJp)}
+                className="text-left text-xs text-slate-700 hover:text-teal-700 flex items-center gap-1.5 cursor-pointer pt-0.5"
+              >
+                <Volume2 className="w-3.5 h-3.5 shrink-0 text-sky-600" />
+                <span className="font-jp">{currentQ.target.exampleJp}</span>
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleNext}
+            className="min-h-[44px] px-4 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <span>{qIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

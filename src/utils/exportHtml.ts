@@ -1,0 +1,560 @@
+import { VocabItem } from '../types';
+
+export function downloadStandaloneHtml(vocab: VocabItem[]): void {
+  const safeDataJson = JSON.stringify(vocab).replace(/<\//g, '<\\/');
+
+  const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <title>JLPT N2 Từ Vựng</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', 'Noto Sans JP', system-ui, sans-serif; background: #F6FAFB; color: #1E293B; }
+    .font-jp { font-family: 'Noto Sans JP', 'Inter', sans-serif; }
+    .perspective { perspective: 1200px; }
+    .preserve-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between gap-3">
+      <button id="brandBtn" class="font-bold text-slate-900 whitespace-nowrap">N2 Từ Vựng</button>
+      <div class="flex items-center gap-3">
+        <span id="headerStat" class="text-xs text-slate-500 tabular-nums whitespace-nowrap"></span>
+        <button id="toggleFilterBtn" class="min-h-[36px] px-3 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap">Lọc</button>
+      </div>
+    </div>
+    <div id="filterPanel" class="hidden border-t border-slate-200 bg-white">
+      <div class="max-w-4xl mx-auto px-4 py-3 space-y-2.5">
+        <input id="searchInput" type="search" placeholder="Tìm Kanji, Hiragana, nghĩa, câu ví dụ..." class="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-teal-500" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select id="chapterSelect" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-500"></select>
+          <select id="lessonSelect" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-500"></select>
+        </div>
+        <div id="statusBar" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="max-w-4xl mx-auto px-4 py-5"></main>
+
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
+    <div id="bottomNav" class="max-w-3xl mx-auto grid grid-cols-6 h-16"></div>
+  </nav>
+
+  <script>
+    const VOCAB = ${safeDataJson};
+    const STORAGE_KEY = 'jlpt-n2-progress-v1';
+    const SPEED_BEST_KEY = 'jlpt-n2-speedrun-best-v1';
+    const LIST_PAGE_SIZE = 60;
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const chOf = (w) => (w.chapter != null ? w.chapter : w.lesson);
+    const lnumOf = (w) => (w.lessonNum != null ? w.lessonNum : w.lesson);
+    const lessonShort = (w) => (chOf(w) === 13 ? '' : 'C' + chOf(w) + ' · ') + (lnumOf(w) === 6 ? (w.lessonTitle || 'Bổ sung') : 'Bài ' + lnumOf(w));
+
+    const KANJI_RE = /[\\u4e00-\\u9faf\\u3005]/;
+    const HIRA_TAIL_RE = /^[\\u3040-\\u309f]{0,3}/;
+    function maskSentence(sentence, kanjiRaw, hiraRaw) {
+      if (!sentence) return null;
+      const clean = (s) => String(s||'').replace(/[（(][^）)]*[）)]/g, '').replace(/[〜～]/g, '').trim();
+      const kForms = String(kanjiRaw||'').split(/[／/・,、]/).map(clean).filter(Boolean);
+      const hForms = String(hiraRaw||'').split(/[／/・,、]/).map(clean).filter(Boolean);
+      const exact = [], stems = [];
+      kForms.forEach((f) => {
+        exact.push(f);
+        if (f.endsWith('する') && f.length > 2) exact.push(f.slice(0, -2));
+        if (/[なにのと]$/.test(f) && f.length > 2) exact.push(f.slice(0, -1));
+        if (/[うくぐすつぬぶむるい]$/.test(f) && f.length >= 2) { const st = f.slice(0, -1); if (KANJI_RE.test(st) || st.length >= 2) stems.push(st); }
+        if (/[いくぐすつぬぶむる]$/.test(f) && f.length >= 3) { const st2 = f.slice(0, -2); if (KANJI_RE.test(st2)) stems.push(st2); }
+      });
+      hForms.forEach((f) => {
+        if (f.length >= 2) exact.push(f);
+        if (f.endsWith('する') && f.length > 3) exact.push(f.slice(0, -2));
+        if (/[うくぐすつぬぶむるい]$/.test(f) && f.length >= 3) stems.push(f.slice(0, -1));
+      });
+      const uExact = [...new Set(exact)].sort((a,b) => b.length - a.length);
+      for (const c of uExact) {
+        if (!KANJI_RE.test(c) && c.length < 2) continue;
+        const idx = sentence.indexOf(c);
+        if (idx !== -1) return { before: sentence.slice(0, idx), blankText: c, after: sentence.slice(idx + c.length) };
+      }
+      const uStems = [...new Set(stems)].sort((a,b) => b.length - a.length);
+      for (const st of uStems) {
+        const idx = sentence.indexOf(st);
+        if (idx !== -1) {
+          const tail = (sentence.slice(idx + st.length).match(HIRA_TAIL_RE) || [''])[0];
+          const bt = sentence.slice(idx, idx + st.length + tail.length);
+          return { before: sentence.slice(0, idx), blankText: bt, after: sentence.slice(idx + bt.length) };
+        }
+      }
+      return null;
+    }
+
+    let progress = { hardIds: [], masteredIds: [] };
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) progress = JSON.parse(raw); } catch (e) {}
+    const hardSet = new Set(progress.hardIds || []);
+    const masteredSet = new Set(progress.masteredIds || []);
+    const saveProgress = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ hardIds: [...hardSet], masteredIds: [...masteredSet] })); } catch (e) {} };
+    let speedBest = 0;
+    try { speedBest = Number(localStorage.getItem(SPEED_BEST_KEY)) || 0; } catch (e) {}
+    const saveSpeedBest = (v) => { speedBest = v; try { localStorage.setItem(SPEED_BEST_KEY, String(v)); } catch (e) {} };
+
+    let state = {
+      mode: 'flashcard',
+      quizTab: 'mcq',
+      sentenceTab: 'build',
+      chapter: 'all',
+      lesson: 'all',
+      status: 'all',
+      query: '',
+      fcIdx: 0, fcFlip: false, fcHint: false,
+      quizDir: 'jp-vi', quizSize: 20, quizQs: [], quizIdx: 0, quizPicked: null, quizScore: 0, quizStreak: 0, quizWrong: [],
+      srPhase: 'ready', srTime: 60, srScore: 0, srAnswered: 0, srStreak: 0, srBestStreak: 0, srCard: null, srMissed: [], srHira: false, srTimerId: null,
+      matchLeft: [], matchRight: [], matchSelL: null, matchSelR: null, matchDone: new Set(), matchMoves: 0,
+      sbDeck: [], sbIdx: 0, sbBank: [], sbSel: [], sbState: 'idle', sbIncludeExtra: true, sbColorParticles: true,
+      clQs: [], clIdx: 0, clPicked: null, clScore: 0, clStreak: 0, clWrong: [], clSize: 20, clExtra: true, clHira: false,
+      memCount: 6, memMode: 'jp-vi', memCards: [], memFlip: [], memDone: new Set(), memMoves: 0, memLock: false,
+      listVisible: LIST_PAGE_SIZE, readingAll: false, readingId: null, readingIdx: 0,
+      ttsToken: 0, currentAudio: null
+    };
+
+    function stopAudio() {
+      state.ttsToken++;
+      if (state.currentAudio) { try { state.currentAudio.pause(); state.currentAudio.src = ''; } catch (e) {} state.currentAudio = null; }
+      if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
+    }
+    function stopSrTimer() { if (state.srTimerId) { clearInterval(state.srTimerId); state.srTimerId = null; } }
+
+    function tryUrl(url, token, rate) {
+      return new Promise((res) => {
+        if (token !== state.ttsToken) return res(false);
+        const a = new Audio();
+        a.referrerPolicy = 'no-referrer';
+        a.setAttribute('referrerpolicy', 'no-referrer');
+        a.playbackRate = rate || 1;
+        a.src = url;
+        state.currentAudio = a;
+        let done = false;
+        const fin = (ok) => { if (done) return; done = true; clearTimeout(t); if (state.currentAudio === a) state.currentAudio = null; res(ok); };
+        const t = setTimeout(() => fin(false), 4500);
+        a.onended = () => fin(true);
+        a.onerror = () => fin(false);
+        const p = a.play(); if (p && p.catch) p.catch(() => fin(false));
+      });
+    }
+
+    async function speak(text, rate) {
+      const q = String(text || '').trim(); if (!q) return;
+      stopAudio();
+      const tok = state.ttsToken;
+      const enc = encodeURIComponent(q);
+      if (await tryUrl('https://translate.google.com/translate_tts?ie=UTF-8&tl=ja&client=tw-ob&q=' + enc, tok, rate)) return;
+      if (tok !== state.ttsToken) return;
+      if (await tryUrl('https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=ja&client=gtx&q=' + enc, tok, rate)) return;
+      if (tok !== state.ttsToken || !('speechSynthesis' in window)) return;
+      await new Promise((res) => {
+        const u = new SpeechSynthesisUtterance(q);
+        u.lang = 'ja-JP';
+        u.rate = rate || 1;
+        const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith('ja'));
+        if (v) u.voice = v;
+        u.onend = () => res(); u.onerror = () => res();
+        speechSynthesis.speak(u);
+      });
+    }
+
+    function speakById(id, rate) { const w = VOCAB.find((x) => x.id === id); if (w) speak(w.kanji, rate); }
+
+    function filtered() {
+      const q = state.query.trim().toLowerCase();
+      return VOCAB.filter((w) => {
+        if (state.chapter !== 'all' && chOf(w) !== state.chapter) return false;
+        if (state.lesson !== 'all' && w.lesson !== state.lesson) return false;
+        if (state.status === 'hard' && !hardSet.has(w.id)) return false;
+        if (state.status === 'mastered' && !masteredSet.has(w.id)) return false;
+        if (state.status === 'unmastered' && masteredSet.has(w.id)) return false;
+        if (q) {
+          const exTxt = (w.extraExamples || []).map((e) => (e.jp||'') + ' ' + (e.vi||'')).join(' ');
+          const hay = ((w.kanji||'') + ' ' + (w.hira||'') + ' ' + (w.hanViet||'') + ' ' + (w.meaning||'') + ' ' + (w.exampleJp||'') + ' ' + (w.exampleVi||'') + ' ' + exTxt).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function getChaptersAndLessons() {
+      const chMap = new Map(), lMap = new Map();
+      VOCAB.forEach((w) => {
+        const c = chOf(w);
+        if (chMap.has(c)) chMap.get(c).count++;
+        else chMap.set(c, { id: c, title: w.chapterTitle || w.lessonTitle || ('Chương ' + c), count: 1 });
+        if (lMap.has(w.lesson)) lMap.get(w.lesson).count++;
+        else lMap.set(w.lesson, { id: w.lesson, chapter: c, lessonNum: lnumOf(w), title: w.lessonTitle || ('Bài ' + lnumOf(w)), count: 1 });
+      });
+      return {
+        chapters: [...chMap.values()].sort((a, b) => a.id - b.id),
+        lessons: [...lMap.values()].sort((a, b) => a.chapter !== b.chapter ? a.chapter - b.chapter : a.lessonNum - b.lessonNum)
+      };
+    }
+
+    function renderChrome() {
+      document.getElementById('headerStat').textContent = masteredSet.size + '/' + VOCAB.length + ' đã thuộc';
+      const { chapters, lessons } = getChaptersAndLessons();
+      document.getElementById('chapterSelect').innerHTML = '<option value="all">Tất cả chương (' + VOCAB.length + ' từ)</option>' +
+        chapters.map((c) => '<option value="' + c.id + '"' + (state.chapter === c.id ? ' selected' : '') + '>' + esc(c.id === 13 ? c.title : 'Chương ' + c.id + ': ' + c.title) + ' (' + c.count + ')</option>').join('');
+      const scopedLessons = state.chapter === 'all' ? lessons : lessons.filter((l) => l.chapter === state.chapter);
+      document.getElementById('lessonSelect').innerHTML = '<option value="all">' + (state.chapter === 'all' ? 'Tất cả bài học' : 'Tất cả bài trong Chương ' + state.chapter) + '</option>' +
+        scopedLessons.map((l) => '<option value="' + l.id + '"' + (state.lesson === l.id ? ' selected' : '') + '>' + esc((state.chapter === 'all' ? 'C' + l.chapter + ' · ' : '') + (l.lessonNum === 6 ? l.title : 'Bài ' + l.lessonNum + ': ' + l.title)) + ' (' + l.count + ')</option>').join('');
+      const stats = [['all','Tất cả'],['unmastered','Chưa thuộc'],['hard','Từ khó ★'],['mastered','Đã thuộc ✓']];
+      document.getElementById('statusBar').innerHTML = stats.map(([id,lbl]) =>
+        '<button onclick="setStatus(\\'' + id + '\\')" class="px-3 h-9 rounded-lg text-xs font-medium whitespace-nowrap ' + (state.status===id?'bg-slate-900 text-white':'bg-slate-100 text-slate-700') + '">' + lbl + '</button>'
+      ).join('');
+      const modes = [['flashcard','Flashcard'],['quiz','Quiz'],['match','Nối từ'],['sentence','Ghép câu'],['memory','Lật hình'],['list','Danh sách']];
+      document.getElementById('bottomNav').innerHTML = modes.map(([id,lbl]) =>
+        '<button onclick="setMode(\\'' + id + '\\')" class="flex flex-col items-center justify-center text-[11px] font-medium ' + (state.mode===id?'text-teal-700 border-t-2 border-teal-600 font-semibold':'text-slate-500') + '">' + lbl + '</button>'
+      ).join('');
+    }
+
+    function pickDistractors(target, dist, byMeaning) {
+      const n = dist.length, picked = [], seen = new Set([target.id]);
+      let tries = 0;
+      while (picked.length < 3 && tries < Math.min(n * 3, 60) && n > 1) {
+        tries++;
+        const c = dist[Math.floor(Math.random() * n)];
+        if (!c || seen.has(c.id)) continue;
+        seen.add(c.id);
+        if (c.kanji !== target.kanji && (!byMeaning || c.meaning !== target.meaning) && !picked.some((p) => p.kanji === c.kanji || (byMeaning && p.meaning === c.meaning))) picked.push(c);
+      }
+      for (let i = 0; i < n && picked.length < 3; i++) {
+        const c = dist[i]; if (c && c.id !== target.id && !picked.some((p) => p.id === c.id)) picked.push(c);
+      }
+      return shuffle([target, ...picked]);
+    }
+
+    function initQuiz(src, isWrong) {
+      const pool = src || filtered();
+      const sh = shuffle(pool);
+      const limit = isWrong ? 0 : state.quizSize;
+      const ord = limit > 0 && sh.length > limit ? sh.slice(0, limit) : sh;
+      const dist = pool.length >= 4 ? pool : VOCAB;
+      state.quizQs = ord.map((t) => ({ t, opts: pickDistractors(t, dist, true) }));
+      state.quizIdx = 0; state.quizPicked = null; state.quizScore = 0; state.quizStreak = 0; state.quizWrong = [];
+      if (state.mode === 'quiz' && state.quizTab === 'mcq' && state.quizDir === 'listen-vi' && state.quizQs[0]) {
+        setTimeout(() => speak(state.quizQs[0].t.kanji), 180);
+      }
+    }
+
+    function makeSrCard(pool, lastId) {
+      const cands = pool.length > 1 ? pool.filter((w) => w.id !== lastId) : pool;
+      const t = cands[Math.floor(Math.random() * cands.length)] || pool[0];
+      const dist = pool.length >= 6 ? pool : VOCAB;
+      if (Math.random() < 0.5 || dist.length < 2) return { t, shown: t.meaning, ok: true };
+      let fake = t;
+      for (let i = 0; i < 20; i++) { const p = dist[Math.floor(Math.random() * dist.length)]; if (p && p.id !== t.id && p.meaning !== t.meaning) { fake = p; break; } }
+      return { t, shown: fake.meaning, ok: fake.id === t.id };
+    }
+
+    function initMatch() {
+      let picked = shuffle(filtered()).slice(0, 6);
+      if (picked.length < 6) picked = picked.concat(shuffle(VOCAB.filter((w) => !picked.some((p) => p.id === w.id))).slice(0, 6 - picked.length));
+      state.matchLeft = shuffle(picked); state.matchRight = shuffle(picked);
+      state.matchSelL = null; state.matchSelR = null; state.matchDone = new Set(); state.matchMoves = 0;
+    }
+
+    function buildSentenceExercises(list, includeExtra) {
+      const out = [];
+      list.forEach((w) => {
+        if (w.tokens && w.tokens.length >= 3) out.push({ id: w.id+'-p', wordId: w.id, kanji: w.kanji, hira: w.hira, meaning: w.meaning, label: lessonShort(w), jp: w.exampleJp, vi: w.exampleVi, tokens: w.tokens, isExtra: false });
+        if (includeExtra && w.extraExamples) w.extraExamples.forEach((ex, i) => { if (ex.tokens && ex.tokens.length >= 3) out.push({ id: w.id+'-e'+i, wordId: w.id, kanji: w.kanji, hira: w.hira, meaning: w.meaning, label: lessonShort(w), jp: ex.jp, vi: ex.vi, tokens: ex.tokens, isExtra: true }); });
+      });
+      return out;
+    }
+    function initSentence() { state.sbDeck = shuffle(buildSentenceExercises(filtered(), state.sbIncludeExtra)); state.sbIdx = 0; loadSentence(); }
+    function loadSentence() { const cur = state.sbDeck[state.sbIdx]; state.sbBank = cur ? shuffle(cur.tokens.map((t, i) => ({ uid: i, text: t.text, p: !!t.isParticle }))) : []; state.sbSel = []; state.sbState = 'idle'; }
+
+    function initCloze(src, isWrong) {
+      const list = filtered();
+      let pool = src;
+      if (!pool) {
+        pool = [];
+        list.forEach((w) => {
+          if (w.exampleJp && w.exampleVi) { const m = maskSentence(w.exampleJp, w.kanji, w.hira); if (m) pool.push({ uid: w.id+'-m', t: w, jp: w.exampleJp, vi: w.exampleVi, ...m, isExtra: false }); }
+          if (state.clExtra && w.extraExamples) w.extraExamples.forEach((ex, i) => { const m = maskSentence(ex.jp, w.kanji, w.hira); if (m) pool.push({ uid: w.id+'-e'+i, t: w, jp: ex.jp, vi: ex.vi, ...m, isExtra: true }); });
+        });
+      }
+      const sh = shuffle(pool);
+      const limit = isWrong ? 0 : state.clSize;
+      const ord = limit > 0 && sh.length > limit ? sh.slice(0, limit) : sh;
+      const dist = list.length >= 4 ? list : VOCAB;
+      state.clQs = ord.map((ex) => ({ ex, opts: pickDistractors(ex.t, dist, false) }));
+      state.clIdx = 0; state.clPicked = null; state.clScore = 0; state.clStreak = 0; state.clWrong = [];
+    }
+
+    function initMemory() {
+      let pool = shuffle(filtered());
+      if (state.memMode === 'kanji-kana') pool = pool.filter((w) => w.kanji !== w.hira);
+      let picked = pool.slice(0, state.memCount);
+      if (picked.length < state.memCount) picked = picked.concat(shuffle(VOCAB.filter((w) => !picked.some((p) => p.id === w.id) && (state.memMode !== 'kanji-kana' || w.kanji !== w.hira))).slice(0, state.memCount - picked.length));
+      const cards = [];
+      picked.forEach((w) => {
+        cards.push({ uid: w.id+'-a', pid: w.id, lbl: w.kanji, jp: true, spk: w.kanji });
+        cards.push({ uid: w.id+'-b', pid: w.id, lbl: state.memMode==='jp-vi'?w.meaning:w.hira, jp: state.memMode!=='jp-vi', spk: w.kanji });
+      });
+      state.memCards = shuffle(cards); state.memFlip = []; state.memDone = new Set(); state.memMoves = 0; state.memLock = false;
+    }
+
+    function resetModeData() {
+      state.fcIdx = 0; state.fcFlip = false; stopSrTimer();
+      if (state.mode === 'quiz') { if (state.quizTab === 'mcq') initQuiz(); else state.srPhase = 'ready'; }
+      if (state.mode === 'match') initMatch();
+      if (state.mode === 'sentence') { if (state.sentenceTab === 'build') initSentence(); else initCloze(); }
+      if (state.mode === 'memory') initMemory();
+    }
+
+    window.setStatus = (s) => { state.status = s; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    window.setMode = (m) => { state.readingAll = false; stopAudio(); stopSrTimer(); state.mode = m; resetModeData(); render(); };
+    window.setQuizTab = (t) => { stopAudio(); stopSrTimer(); state.quizTab = t; if (t === 'mcq') initQuiz(); else state.srPhase = 'ready'; render(); };
+    window.setSentenceTab = (t) => { stopAudio(); state.sentenceTab = t; if (t === 'build') initSentence(); else initCloze(); render(); };
+    window.toggleHard = (id) => { hardSet.has(id) ? hardSet.delete(id) : hardSet.add(id); saveProgress(); render(); };
+    window.toggleMaster = (id) => { masteredSet.has(id) ? masteredSet.delete(id) : masteredSet.add(id); saveProgress(); render(); };
+    window.speakWordById = (id, rate) => speakById(id, rate);
+    window.speakCurrentSb = () => { const cur = state.sbDeck[state.sbIdx]; if (cur) speak(cur.jp); };
+    window.speakCurrentCl = () => { const q = state.clQs[state.clIdx]; if (q) speak(q.ex.jp); };
+    window.speakCurrentFcEx = (idx) => { const list = filtered(); if (!list.length) return; const w = list[state.fcIdx % list.length]; if (idx === -1) speak(w.exampleJp); else if (w.extraExamples && w.extraExamples[idx]) speak(w.extraExamples[idx].jp); };
+
+    window.fcNext = () => { const list = filtered(); if (!list.length) return; state.fcFlip = false; state.fcIdx = (state.fcIdx + 1) % list.length; render(); };
+    window.fcPrev = () => { const list = filtered(); if (!list.length) return; state.fcFlip = false; state.fcIdx = (state.fcIdx - 1 + list.length) % list.length; render(); };
+    window.fcFlipToggle = () => { state.fcFlip = !state.fcFlip; render(); };
+
+    window.quizSetDir = (d) => { state.quizDir = d; initQuiz(); render(); };
+    window.quizSetSize = (sz) => { state.quizSize = sz; initQuiz(); render(); };
+    window.quizAnswer = (id) => {
+      if (state.quizPicked) return;
+      const q = state.quizQs[state.quizIdx]; state.quizPicked = id;
+      if (id === q.t.id) { state.quizScore++; state.quizStreak++; }
+      else { state.quizStreak = 0; if (!state.quizWrong.some((x) => x.id === q.t.id)) state.quizWrong.push(q.t); }
+      if (state.quizDir !== 'listen-vi') speak(q.t.kanji);
+      render();
+    };
+    window.quizNext = () => {
+      state.quizIdx++; state.quizPicked = null; render();
+      if (state.quizDir === 'listen-vi' && state.quizQs[state.quizIdx]) setTimeout(() => speak(state.quizQs[state.quizIdx].t.kanji), 160);
+    };
+    window.quizRetryWrong = () => { initQuiz(state.quizWrong, true); render(); };
+    window.quizRestart = () => { initQuiz(); render(); };
+
+    window.srStart = () => {
+      const list = filtered(); if (!list.length) return;
+      stopSrTimer();
+      state.srPhase = 'playing'; state.srTime = 60; state.srScore = 0; state.srAnswered = 0; state.srStreak = 0; state.srBestStreak = 0; state.srMissed = [];
+      state.srCard = makeSrCard(list);
+      state.srTimerId = setInterval(() => {
+        state.srTime--;
+        if (state.srTime <= 0) {
+          stopSrTimer(); state.srPhase = 'done';
+          if (state.srScore > speedBest) saveSpeedBest(state.srScore);
+        }
+        render();
+      }, 1000);
+      render();
+    };
+    window.srAnswer = (yes) => {
+      if (state.srPhase !== 'playing' || !state.srCard) return;
+      const c = state.srCard; state.srAnswered++;
+      if (yes === c.ok) { state.srScore++; state.srStreak++; if (state.srStreak > state.srBestStreak) state.srBestStreak = state.srStreak; }
+      else { state.srStreak = 0; state.srMissed.push(c); }
+      state.srCard = makeSrCard(filtered(), c.t.id);
+      render();
+    };
+    window.srToggleHira = () => { state.srHira = !state.srHira; render(); };
+
+    window.clSetSize = (sz) => { state.clSize = sz; initCloze(); render(); };
+    window.clToggleExtra = () => { state.clExtra = !state.clExtra; initCloze(); render(); };
+    window.clToggleHira = () => { state.clHira = !state.clHira; render(); };
+    window.clAnswer = (id) => {
+      if (state.clPicked) return;
+      const q = state.clQs[state.clIdx]; state.clPicked = id;
+      if (id === q.ex.t.id) { state.clScore++; state.clStreak++; }
+      else { state.clStreak = 0; if (!state.clWrong.some((x) => x.uid === q.ex.uid)) state.clWrong.push(q.ex); }
+      speak(q.ex.jp); render();
+    };
+    window.clNext = () => { state.clIdx++; state.clPicked = null; render(); };
+    window.clRetryWrong = () => { initCloze(state.clWrong, true); render(); };
+    window.clRestart = () => { initCloze(); render(); };
+
+    window.tapMatchL = (id) => { if (state.matchDone.has(id)) return; const w = state.matchLeft.find((x) => x.id === id); if (w) speak(w.kanji); state.matchSelL = id; if (state.matchSelR) { state.matchMoves++; if (state.matchSelL === state.matchSelR) state.matchDone.add(id); state.matchSelL = null; state.matchSelR = null; } render(); };
+    window.tapMatchR = (id) => { if (state.matchDone.has(id)) return; state.matchSelR = id; if (state.matchSelL) { state.matchMoves++; if (state.matchSelL === state.matchSelR) state.matchDone.add(id); state.matchSelL = null; state.matchSelR = null; } render(); };
+    window.resetMatch = () => { initMatch(); render(); };
+
+    window.sbPick = (uid) => { if (state.sbState === 'correct') return; const i = state.sbBank.findIndex((t) => t.uid === uid); if (i >= 0) { state.sbSel.push(state.sbBank.splice(i,1)[0]); state.sbState = 'idle'; render(); } };
+    window.sbUnpick = (uid) => { if (state.sbState === 'correct') return; const i = state.sbSel.findIndex((t) => t.uid === uid); if (i >= 0) { state.sbBank.push(state.sbSel.splice(i,1)[0]); state.sbState = 'idle'; render(); } };
+    window.sbHint = () => { const cur = state.sbDeck[state.sbIdx]; if (!cur || state.sbState === 'correct') return; let k = 0; while (k < state.sbSel.length && state.sbSel[k].text === cur.tokens[k].text) k++; if (k >= cur.tokens.length) return; const pool = state.sbBank.concat(state.sbSel.slice(k)); const idx = pool.findIndex((t) => t.text === cur.tokens[k].text); if (idx === -1) return; state.sbSel = state.sbSel.slice(0, k).concat([pool[idx]]); state.sbBank = pool.filter((_, j) => j !== idx); render(); };
+    window.sbCheck = () => { const cur = state.sbDeck[state.sbIdx]; const ok = state.sbSel.length === cur.tokens.length && state.sbSel.every((t, i) => t.text === cur.tokens[i].text); state.sbState = ok ? 'correct' : 'wrong'; if (ok) speak(cur.jp); render(); };
+    window.sbNext = () => { if (!state.sbDeck.length) return; state.sbIdx = (state.sbIdx + 1) % state.sbDeck.length; loadSentence(); render(); };
+    window.sbPrev = () => { if (!state.sbDeck.length) return; state.sbIdx = (state.sbIdx - 1 + state.sbDeck.length) % state.sbDeck.length; loadSentence(); render(); };
+    window.sbShuffle = () => { state.sbDeck = shuffle(state.sbDeck); state.sbIdx = 0; loadSentence(); render(); };
+    window.sbToggleExtra = () => { state.sbIncludeExtra = !state.sbIncludeExtra; initSentence(); render(); };
+    window.sbToggleColor = () => { state.sbColorParticles = !state.sbColorParticles; render(); };
+
+    window.memCfg = (cnt, md) => { state.memCount = cnt; state.memMode = md; initMemory(); render(); };
+    window.memTap = (uid) => { if (state.memLock) return; const c = state.memCards.find((x) => x.uid === uid); if (!c || state.memDone.has(c.pid) || state.memFlip.includes(uid)) return; if (c.jp) speak(c.spk); state.memFlip.push(uid); render(); if (state.memFlip.length === 2) { state.memMoves++; const a = state.memCards.find((x) => x.uid === state.memFlip[0]); const b = state.memCards.find((x) => x.uid === state.memFlip[1]); if (a.pid === b.pid) { state.memDone.add(a.pid); state.memFlip = []; render(); } else { state.memLock = true; setTimeout(() => { state.memFlip = []; state.memLock = false; render(); }, 650); } } };
+
+    window.listMore = () => { state.listVisible += LIST_PAGE_SIZE; render(); };
+    window.listAll = () => { state.listVisible = filtered().length; render(); };
+    window.toggleReadAll = async () => {
+      if (state.readingAll) { state.readingAll = false; state.readingId = null; state.readingIdx = 0; stopAudio(); render(); return; }
+      const list = filtered(); state.readingAll = true; render();
+      for (let i = 0; i < list.length; i++) {
+        if (!state.readingAll) break;
+        const w = list[i]; state.readingId = w.id; state.readingIdx = i + 1;
+        if (i >= state.listVisible) state.listVisible = Math.min(list.length, i + 20);
+        render();
+        const el = document.getElementById('row-' + w.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        await speak(w.kanji);
+        if (!state.readingAll) break;
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      state.readingAll = false; state.readingId = null; state.readingIdx = 0; render();
+    };
+
+    function render() {
+      renderChrome();
+      const app = document.getElementById('app');
+      const list = filtered();
+      if (!list.length) { app.innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">Không có từ vựng phù hợp bộ lọc.</div>'; return; }
+
+      if (state.mode === 'flashcard') {
+        const w = list[state.fcIdx % list.length];
+        const isH = hardSet.has(w.id), isM = masteredSet.has(w.id);
+        const extraHtml = (w.extraExamples || []).map((ex, i) => '<div class="bg-slate-50 rounded-xl p-3 flex items-start justify-between gap-2"><div><p class="font-jp text-sm font-medium">' + esc(ex.jp) + '</p><p class="text-xs text-slate-600 mt-1">' + esc(ex.vi) + '</p></div><button onclick="event.stopPropagation();speakCurrentFcEx(' + i + ')" class="w-8 h-8 rounded-lg bg-white text-sky-700 text-xs shrink-0">♪</button></div>').join('');
+        app.innerHTML = '<div class="max-w-xl mx-auto space-y-4"><div class="flex justify-between text-xs text-slate-500 tabular-nums"><span>Thẻ ' + ((state.fcIdx % list.length)+1) + '/' + list.length + ' · ' + esc(lessonShort(w)) + '</span><button onclick="state.fcHint=!state.fcHint;render();" class="px-2.5 h-8 rounded-lg bg-white border border-slate-200 text-slate-600">' + (state.fcHint?'Ẩn Hira':'Hiện Hira') + '</button></div>' +
+          '<div class="perspective" onclick="fcFlipToggle()"><div class="relative min-h-[360px] preserve-3d transition-transform duration-500 cursor-pointer ' + (state.fcFlip?'rotate-y-180':'') + '">' +
+          '<div class="absolute inset-0 backface-hidden bg-white border border-slate-200 rounded-3xl p-6 flex flex-col justify-between text-center shadow-sm"><div class="flex justify-between text-xs text-slate-400"><span>' + esc(w.pos) + '</span><span>' + (isH?'★ ':'') + (isM?'✓':'') + '</span></div><div>' + (state.fcHint?'<p class="font-jp text-lg text-teal-600 mb-2">'+esc(w.hira)+'</p>':'') + '<h2 class="font-jp text-5xl font-semibold text-slate-900">' + esc(w.kanji) + '</h2><button onclick="event.stopPropagation();speakWordById(\\''+w.id+'\\')" class="mt-5 px-4 h-10 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium">Phát âm</button></div><p class="text-xs text-slate-400">Chạm để lật thẻ</p></div>' +
+          '<div class="absolute inset-0 backface-hidden rotate-y-180 bg-white border border-teal-200 rounded-3xl p-6 flex flex-col justify-between overflow-y-auto shadow-sm"><div class="space-y-2.5"><div class="border-b border-slate-100 pb-2"><span class="font-jp text-2xl font-semibold">'+esc(w.kanji)+'</span> <span class="font-jp text-slate-500">'+esc(w.hira)+'</span>' + (w.hanViet?'<p class="text-xs font-semibold text-teal-700 mt-1">Hán Việt: '+esc(w.hanViet)+'</p>':'') + '</div><p class="text-xl font-semibold text-slate-900">'+esc(w.meaning)+'</p>' + (w.note?'<p class="text-sm text-slate-700 bg-slate-50 rounded-xl p-3">'+esc(w.note)+'</p>':'') + (w.exampleJp?'<div class="bg-teal-50/60 rounded-xl p-3 flex items-start justify-between gap-2"><div><p class="font-jp text-sm font-medium">'+esc(w.exampleJp)+'</p><p class="text-xs text-slate-600 mt-1">'+esc(w.exampleVi)+'</p></div><button onclick="event.stopPropagation();speakCurrentFcEx(-1)" class="w-8 h-8 rounded-lg bg-white text-teal-700 text-xs shrink-0">♪</button></div>':'') + extraHtml + '</div>' +
+          '<div class="flex gap-2 pt-3" onclick="event.stopPropagation()"><button onclick="toggleHard(\\''+w.id+'\\')" class="flex-1 h-10 rounded-xl text-xs font-medium '+(isH?'bg-amber-500 text-white':'bg-amber-50 text-amber-700')+'">'+(isH?'★ Từ khó':'Đánh dấu ★')+'</button><button onclick="toggleMaster(\\''+w.id+'\\')" class="flex-1 h-10 rounded-xl text-xs font-medium '+(isM?'bg-emerald-600 text-white':'bg-emerald-50 text-emerald-700')+'">'+(isM?'✓ Đã thuộc':'Đánh dấu ✓')+'</button></div></div></div></div>' +
+          '<div class="grid grid-cols-3 gap-2"><button onclick="fcPrev()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Trước</button><button onclick="fcFlipToggle()" class="h-12 rounded-xl bg-teal-600 text-white text-sm font-medium">Lật thẻ</button><button onclick="fcNext()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Sau</button></div></div>';
+      } else if (state.mode === 'quiz') {
+        const subTabs = '<div class="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl mb-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.quizTab==='mcq'?'bg-white text-slate-900 shadow-xs':'text-slate-600')+'">Trắc nghiệm (5 chiều)</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.quizTab==='speed'?'bg-white text-slate-900 shadow-xs':'text-slate-600')+'">Phản xạ 60s</button></div>';
+        if (state.quizTab === 'speed') {
+          if (state.srPhase === 'ready') {
+            app.innerHTML = subTabs + '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-7 text-center space-y-4"><h2 class="text-xl font-bold text-slate-900">Phản xạ Đúng / Sai 60 giây</h2><p class="text-sm text-slate-500">Kỷ lục hiện tại: <strong class="text-amber-600 tabular-nums">'+speedBest+'</strong> câu đúng</p><button onclick="srToggleHira()" class="px-3 h-9 rounded-xl bg-slate-100 text-xs font-medium">Hiện Hiragana: '+(state.srHira?'Bật':'Tắt')+'</button><div><button onclick="srStart()" class="px-8 h-12 rounded-xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu 60 giây</button></div></div>';
+          } else if (state.srPhase === 'done') {
+            const acc = state.srAnswered ? Math.round((state.srScore / state.srAnswered) * 100) : 0;
+            app.innerHTML = subTabs + '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-7 text-center space-y-4"><h2 class="text-xl font-bold">Hết giờ!</h2><div class="grid grid-cols-3 gap-2 py-3 border-y border-slate-100 tabular-nums"><div><p class="text-2xl font-bold text-teal-700">'+state.srScore+'</p><p class="text-xs text-slate-500">Câu đúng</p></div><div><p class="text-2xl font-bold">'+acc+'%</p><p class="text-xs text-slate-500">Chính xác</p></div><div><p class="text-2xl font-bold text-amber-600">'+state.srBestStreak+'</p><p class="text-xs text-slate-500">Streak</p></div></div><button onclick="srStart()" class="px-7 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>';
+          } else {
+            const c = state.srCard;
+            app.innerHTML = subTabs + '<div class="max-w-lg mx-auto space-y-4"><div class="flex justify-between text-xs tabular-nums"><span class="font-bold '+(state.srTime<=10?'text-rose-600':'text-slate-900')+'">'+state.srTime+'s</span><span class="font-semibold text-teal-700">Điểm: '+state.srScore+' · Streak: '+state.srStreak+'</span></div><div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full '+(state.srTime<=10?'bg-rose-500':'bg-teal-500')+'" style="width:'+(state.srTime/60*100)+'%"></div></div><div class="bg-white border border-slate-200 rounded-3xl p-8 text-center"><p class="font-jp text-4xl font-semibold text-slate-900">'+esc(c.t.kanji)+'</p>'+(state.srHira?'<p class="font-jp text-sm text-teal-700 mt-1">'+esc(c.t.hira)+'</p>':'')+'<div class="w-12 h-px bg-slate-200 mx-auto my-5"></div><p class="text-lg font-medium text-slate-800">'+esc(c.shown)+'</p></div><div class="grid grid-cols-2 gap-3"><button onclick="srAnswer(false)" class="h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">✗ Sai</button><button onclick="srAnswer(true)" class="h-16 rounded-2xl bg-emerald-600 text-white font-semibold">✓ Đúng</button></div></div>';
+          }
+          return;
+        }
+        if (!state.quizQs.length) initQuiz();
+        const dirs = [['jp-vi','Nhật→Việt'],['listen-vi','Nghe→Việt'],['vi-jp','Việt→Nhật'],['kanji-hira','Kanji→Hira'],['hira-kanji','Hira→Kanji']];
+        const sizes = [[10,'10'],[20,'20'],[30,'30'],[0,'Tất cả']];
+        const dirBar = '<div class="flex gap-1 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl">' + dirs.map(([d,l]) => '<button onclick="quizSetDir(\\''+d+'\\')" class="h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap flex-1 '+(state.quizDir===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('') + '</div>';
+        const sizeBar = '<div class="flex items-center justify-between gap-2 text-xs text-slate-500"><span>Số câu mỗi lượt</span><div class="flex gap-1 bg-slate-200/60 p-0.5 rounded-lg">' + sizes.map(([v,l]) => '<button onclick="quizSetSize('+v+')" class="px-2.5 h-7 rounded-md font-medium '+(state.quizSize===v?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('') + '</div></div>';
+        if (state.quizIdx >= state.quizQs.length) {
+          app.innerHTML = subTabs + '<div class="max-w-lg mx-auto space-y-3">' + dirBar + sizeBar + '<div class="bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-4"><h2 class="text-xl font-bold">Hoàn thành: '+state.quizScore+'/'+state.quizQs.length+'</h2><div class="flex gap-2 justify-center">' + (state.quizWrong.length?'<button onclick="quizRetryWrong()" class="px-4 h-11 rounded-xl bg-amber-500 text-white text-sm font-medium">Ôn câu sai ('+state.quizWrong.length+')</button>':'') + '<button onclick="quizRestart()" class="px-4 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Làm bài mới</button></div></div></div>';
+          return;
+        }
+        const q = state.quizQs[state.quizIdx];
+        const isL = state.quizDir === 'listen-vi';
+        const prompt = state.quizDir==='jp-vi'||isL?q.t.kanji:state.quizDir==='vi-jp'?q.t.meaning:state.quizDir==='kanji-hira'?q.t.kanji:q.t.hira;
+        const optTxt = (o) => state.quizDir==='jp-vi'||isL?o.meaning:state.quizDir==='vi-jp'?o.kanji+' ('+o.hira+')':state.quizDir==='kanji-hira'?o.hira:o.kanji;
+        const cardInner = (isL && !state.quizPicked)
+          ? '<div class="py-3 space-y-3"><button onclick="speakWordById(\\''+q.t.id+'\\')" class="w-20 h-20 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-2xl mx-auto flex items-center justify-center">♪</button><div class="flex justify-center gap-2"><button onclick="speakWordById(\\''+q.t.id+'\\')" class="px-4 h-9 rounded-xl bg-sky-600 text-white text-xs font-medium">Nghe lại</button><button onclick="speakWordById(\\''+q.t.id+'\\',0.72)" class="px-4 h-9 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">Chậm 0.7x</button></div><p class="text-xs text-slate-400">Mặt chữ sẽ hiện sau khi trả lời</p></div>'
+          : '<p class="'+(state.quizDir==='vi-jp'?'text-2xl':'font-jp text-4xl')+' font-semibold text-slate-900">'+esc(prompt)+'</p>'+(isL?'<p class="font-jp text-sm text-slate-500 mt-1">'+esc(q.t.hira)+'</p>':'')+'<button onclick="speakWordById(\\''+q.t.id+'\\')" class="mt-4 px-4 h-9 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button>';
+        app.innerHTML = subTabs + '<div class="max-w-xl mx-auto space-y-3.5">' + dirBar + sizeBar +
+          '<div class="flex justify-between text-xs text-slate-600 tabular-nums"><span>Câu '+(state.quizIdx+1)+'/'+state.quizQs.length+'</span><span>Điểm: '+state.quizScore+' · Streak: '+state.quizStreak+'</span></div>' +
+          '<div class="bg-white border border-slate-200 rounded-3xl p-7 text-center">'+cardInner+'</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' + q.opts.map((o) => {
+            let cls = 'bg-white border-slate-200 text-slate-800';
+            if (state.quizPicked) cls = o.id===q.t.id?'bg-emerald-50 border-emerald-500 text-emerald-900':(o.id===state.quizPicked?'bg-rose-50 border-rose-500 text-rose-900':'bg-slate-50 border-slate-200 text-slate-400');
+            return '<button onclick="quizAnswer(\\''+o.id+'\\')" class="min-h-[54px] px-4 rounded-2xl border text-left text-sm font-medium '+cls+'">'+esc(optTxt(o))+'</button>';
+          }).join('') + '</div>' + (state.quizPicked?'<button onclick="quizNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp theo</button>':'') + '</div>';
+      } else if (state.mode === 'match') {
+        if (!state.matchLeft.length) initMatch();
+        const done = state.matchDone.size === state.matchLeft.length;
+        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-4"><div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm tabular-nums"><span>Cặp: '+state.matchDone.size+'/6 · Lượt: '+state.matchMoves+'</span><button onclick="resetMatch()" class="px-3 h-9 rounded-lg bg-slate-100 text-xs font-medium">Đổi ván</button></div>' +
+          (done?'<div class="bg-white border border-emerald-200 rounded-3xl p-8 text-center"><h2 class="text-xl font-bold mb-3">Hoàn thành sau '+state.matchMoves+' lượt!</h2><button onclick="resetMatch()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>':
+          '<div class="grid grid-cols-2 gap-3"><div class="space-y-2">' + state.matchLeft.map((w) => '<button onclick="tapMatchL(\\''+w.id+'\\')" class="w-full min-h-[64px] rounded-2xl border font-jp text-lg font-semibold '+(state.matchDone.has(w.id)?'bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60':state.matchSelL===w.id?'bg-teal-50 border-teal-500':'bg-white border-slate-200')+'">'+esc(w.kanji)+'</button>').join('') +
+          '</div><div class="space-y-2">' + state.matchRight.map((w) => '<button onclick="tapMatchR(\\''+w.id+'\\')" class="w-full min-h-[64px] px-3 rounded-2xl border text-xs sm:text-sm font-medium '+(state.matchDone.has(w.id)?'bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60':state.matchSelR===w.id?'bg-teal-50 border-teal-500':'bg-white border-slate-200')+'">'+esc(w.meaning)+'</button>').join('') + '</div></div>') + '</div>';
+      } else if (state.mode === 'sentence') {
+        const subTabs = '<div class="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl mb-4"><button onclick="setSentenceTab(\\'build\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='build'?'bg-white text-slate-900 shadow-xs':'text-slate-600')+'">Sắp xếp câu</button><button onclick="setSentenceTab(\\'cloze\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='cloze'?'bg-white text-slate-900 shadow-xs':'text-slate-600')+'">Điền chỗ trống</button></div>';
+        if (state.sentenceTab === 'cloze') {
+          if (!state.clQs.length) initCloze();
+          if (!state.clQs.length) { app.innerHTML = subTabs + '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">Không có câu ví dụ phù hợp để điền từ.</div>'; return; }
+          const sizes = [[10,'10'],[20,'20'],[30,'30'],[0,'Tất cả']];
+          const topBar = '<div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500"><span class="tabular-nums">Câu '+(Math.min(state.clIdx+1,state.clQs.length))+'/'+state.clQs.length+' · Điểm: '+state.clScore+'</span><div class="flex gap-1"><div class="flex gap-0.5 bg-slate-200/60 p-0.5 rounded-lg">'+sizes.map(([v,l]) => '<button onclick="clSetSize('+v+')" class="px-2 h-7 rounded-md font-medium '+(state.clSize===v?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('')+'</div><button onclick="clToggleExtra()" class="px-2 h-8 rounded-lg '+(state.clExtra?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100')+'">Ví dụ phụ</button><button onclick="clToggleHira()" class="px-2 h-8 rounded-lg '+(state.clHira?'bg-sky-50 text-sky-700 border border-sky-200':'bg-slate-100')+'">Hira</button></div></div>';
+          if (state.clIdx >= state.clQs.length) {
+            app.innerHTML = subTabs + '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-4"><h2 class="text-xl font-bold">Hoàn thành: '+state.clScore+'/'+state.clQs.length+'</h2><div class="flex gap-2 justify-center">'+(state.clWrong.length?'<button onclick="clRetryWrong()" class="px-4 h-11 rounded-xl bg-amber-500 text-white text-sm font-medium">Ôn câu sai ('+state.clWrong.length+')</button>':'')+'<button onclick="clRestart()" class="px-4 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Làm lượt mới</button></div></div>';
+            return;
+          }
+          const q = state.clQs[state.clIdx], ex = q.ex;
+          const blankHtml = state.clPicked ? '<span class="mx-1 px-2 py-0.5 rounded-lg font-semibold '+(state.clPicked===ex.t.id?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-900')+'">'+esc(ex.blankText)+'</span>' : '<span class="inline-block mx-1 min-w-[70px] border-b-2 border-dashed border-teal-500 text-center text-teal-600">（　）</span>';
+          app.innerHTML = subTabs + '<div class="max-w-xl mx-auto space-y-3.5">'+topBar+
+            '<div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-3"><p class="font-jp text-xl leading-relaxed text-slate-900">'+esc(ex.before)+blankHtml+esc(ex.after)+'</p><div class="pt-3 border-t border-slate-100 flex justify-between gap-2"><p class="text-sm text-slate-600">'+esc(ex.vi)+'</p>'+(state.clPicked?'<button onclick="speakCurrentCl()" class="w-9 h-9 rounded-lg bg-sky-50 text-sky-700 text-xs shrink-0">♪</button>':'')+'</div></div>'+
+            '<div class="grid grid-cols-2 gap-2.5">'+q.opts.map((o) => {
+              let cls = 'bg-white border-slate-200 text-slate-800';
+              if (state.clPicked) cls = o.id===ex.t.id?'bg-emerald-50 border-emerald-500 text-emerald-900':(o.id===state.clPicked?'bg-rose-50 border-rose-500 text-rose-900':'bg-slate-50 border-slate-200 text-slate-400');
+              return '<button onclick="clAnswer(\\''+o.id+'\\')" class="min-h-[58px] px-3 rounded-2xl border text-left '+cls+'"><p class="font-jp text-lg font-medium truncate">'+esc(o.kanji)+'</p>'+((state.clHira||state.clPicked)?'<p class="font-jp text-xs text-slate-500 truncate">'+esc(o.hira)+'</p>':'')+'</button>';
+            }).join('')+'</div>'+(state.clPicked?'<button onclick="clNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp theo</button>':'')+'</div>';
+          return;
+        }
+        if (!state.sbDeck.length) initSentence();
+        const cur = state.sbDeck[state.sbIdx];
+        if (!cur) { app.innerHTML = subTabs + '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">Không có câu ví dụ phù hợp.</div>'; return; }
+        app.innerHTML = subTabs + '<div class="max-w-2xl mx-auto space-y-3"><div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span class="tabular-nums">Câu '+(state.sbIdx+1)+'/'+state.sbDeck.length+' · '+esc(cur.label)+(cur.isExtra?' · Ví dụ phụ':'')+'</span><div class="flex gap-1.5"><button onclick="sbToggleExtra()" class="px-2.5 h-8 rounded-lg '+(state.sbIncludeExtra?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600')+'">Ví dụ phụ</button><button onclick="sbToggleColor()" class="px-2.5 h-8 rounded-lg '+(state.sbColorParticles?'bg-sky-50 text-sky-700 border border-sky-200':'bg-slate-100 text-slate-600')+'">Trợ từ màu</button></div></div>' +
+          '<div class="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-4"><h2 class="text-lg font-semibold text-slate-900">'+esc(cur.vi)+'</h2>' +
+          '<div class="min-h-[76px] p-3 rounded-2xl border-2 border-dashed flex flex-wrap gap-2 '+(state.sbState==='correct'?'border-emerald-300 bg-emerald-50/40':state.sbState==='wrong'?'border-rose-300 bg-rose-50/40':'border-slate-200 bg-slate-50')+'">' + state.sbSel.map((t) => '<button onclick="sbUnpick('+t.uid+')" class="px-3 h-10 rounded-xl border font-jp text-base '+((state.sbColorParticles && t.p)?'bg-sky-50 border-sky-200 text-sky-800':'bg-white border-slate-200')+'">'+esc(t.text)+'</button>').join('') + '</div>' +
+          '<div class="flex flex-wrap gap-2">' + state.sbBank.map((t) => '<button onclick="sbPick('+t.uid+')" class="px-3 h-11 rounded-xl border font-jp text-base '+((state.sbColorParticles && t.p)?'bg-sky-50 border-sky-200 text-sky-800':'bg-white border-slate-200')+'">'+esc(t.text)+'</button>').join('') + '</div>' +
+          (state.sbState==='correct'?'<div class="p-3 rounded-xl bg-emerald-50 text-emerald-900 text-sm"><p class="font-jp font-semibold">'+esc(cur.jp)+'</p><p class="text-xs mt-1">Từ khóa: '+esc(cur.kanji)+' ('+esc(cur.hira)+') — '+esc(cur.meaning)+'</p></div>':'') +
+          (state.sbState==='wrong'?'<p class="text-xs font-medium text-rose-600">Chưa đúng thứ tự, bạn thử điều chỉnh lại nhé.</p>':'') +
+          '<div class="grid grid-cols-3 gap-2 pt-1"><button onclick="sbHint()" class="h-11 rounded-xl bg-amber-50 text-amber-700 text-xs font-medium">Gợi ý</button><button onclick="speakCurrentSb()" class="h-11 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button>' + (state.sbState==='correct'?'<button onclick="sbNext()" class="h-11 rounded-xl bg-emerald-600 text-white text-xs font-medium">Câu tiếp</button>':'<button onclick="sbCheck()" class="h-11 rounded-xl bg-teal-600 text-white text-xs font-medium">Kiểm tra</button>') + '</div>' +
+          '<div class="flex justify-between pt-2 border-t border-slate-100 text-xs text-slate-500"><button onclick="sbPrev()" class="px-3 h-9 rounded-lg hover:bg-slate-100">← Trước</button><button onclick="sbShuffle()" class="px-3 h-9 rounded-lg hover:bg-slate-100">Trộn câu</button><button onclick="sbNext()" class="px-3 h-9 rounded-lg hover:bg-slate-100">Sau →</button></div></div></div>';
+      } else if (state.mode === 'memory') {
+        if (!state.memCards.length) initMemory();
+        const done = state.memDone.size === Math.floor(state.memCards.length / 2);
+        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-4"><div class="flex flex-wrap gap-2 justify-between items-center bg-white border border-slate-200 rounded-2xl p-3 text-xs"><div class="flex gap-1"><button onclick="memCfg(6,\\''+state.memMode+'\\')" class="px-2.5 h-8 rounded-lg '+(state.memCount===6?'bg-teal-600 text-white':'bg-slate-100')+'">6 cặp</button><button onclick="memCfg(8,\\''+state.memMode+'\\')" class="px-2.5 h-8 rounded-lg '+(state.memCount===8?'bg-teal-600 text-white':'bg-slate-100')+'">8 cặp</button><button onclick="memCfg('+state.memCount+',\\'jp-vi\\')" class="px-2.5 h-8 rounded-lg '+(state.memMode==='jp-vi'?'bg-slate-900 text-white':'bg-slate-100')+'">Nhật↔Việt</button><button onclick="memCfg('+state.memCount+',\\'kanji-kana\\')" class="px-2.5 h-8 rounded-lg '+(state.memMode==='kanji-kana'?'bg-slate-900 text-white':'bg-slate-100')+'">Kanji↔Kana</button></div><span>Lượt: '+state.memMoves+'</span></div>' +
+          (done?'<div class="bg-white border border-emerald-200 rounded-3xl p-8 text-center"><h2 class="text-xl font-bold mb-3">Tìm đủ tất cả cặp thẻ!</h2><button onclick="memCfg('+state.memCount+',\\''+state.memMode+'\\')" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>':
+          '<div class="grid gap-2.5 '+(state.memCount===6?'grid-cols-3 sm:grid-cols-4':'grid-cols-4')+'">' + state.memCards.map((c) => { const up = state.memDone.has(c.pid) || state.memFlip.includes(c.uid); return '<button onclick="memTap(\\''+c.uid+'\\')" class="aspect-[4/4.2] rounded-2xl border p-2 flex items-center justify-center text-center transition '+(up?(state.memDone.has(c.pid)?'bg-emerald-50 border-emerald-300':'bg-white border-teal-300'):'bg-teal-600 border-teal-700 text-white')+'">'+(up?'<span class="'+(c.jp?'font-jp text-lg font-semibold':'text-xs font-medium')+'">'+esc(c.lbl)+'</span>':'<span class="font-jp">二</span>')+'</button>'; }).join('') + '</div>') + '</div>';
+      } else {
+        const visible = list.slice(0, state.listVisible);
+        const rem = Math.max(0, list.length - visible.length);
+        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-3"><button onclick="toggleReadAll()" class="h-11 px-4 rounded-xl text-sm font-medium tabular-nums '+(state.readingAll?'bg-rose-600 text-white':'bg-teal-600 text-white')+'">'+(state.readingAll?'⏸ Dừng đọc ('+state.readingIdx+'/'+list.length+')':'▶ Đọc cả danh sách ('+list.length+')')+'</button>' +
+          '<div class="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">' + visible.map((w, i) => { const act = state.readingId === w.id; const isH = hardSet.has(w.id), isM = masteredSet.has(w.id); return '<div id="row-'+w.id+'" class="px-4 py-3 flex items-center justify-between gap-3 '+(act?'bg-teal-50 ring-1 ring-inset ring-teal-300':'')+'"><div class="min-w-0"><p><span class="text-xs text-slate-400 mr-2 tabular-nums">'+(i+1)+'</span><span class="font-jp text-lg font-semibold">'+esc(w.kanji)+'</span> <span class="font-jp text-xs text-slate-500">'+esc(w.hira)+'</span>'+(w.hanViet?' <span class="text-xs text-teal-700">'+esc(w.hanViet)+'</span>':'')+'</p><p class="text-sm text-slate-700">'+esc(w.meaning)+'</p></div><div class="flex gap-1 shrink-0"><button onclick="speakWordById(\\''+w.id+'\\')" class="w-9 h-9 rounded-lg bg-sky-50 text-sky-700 text-xs">♪</button><button onclick="toggleHard(\\''+w.id+'\\')" class="w-9 h-9 rounded-lg '+(isH?'bg-amber-50 text-amber-500':'text-slate-300')+'">★</button><button onclick="toggleMaster(\\''+w.id+'\\')" class="w-9 h-9 rounded-lg '+(isM?'bg-emerald-50 text-emerald-600':'text-slate-300')+'">✓</button></div></div>'; }).join('') + '</div>' +
+          (rem > 0 ? '<div class="flex gap-2 justify-center pt-1"><button onclick="listMore()" class="h-11 px-4 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-700 tabular-nums">Xem thêm '+Math.min(LIST_PAGE_SIZE, rem)+' từ ('+visible.length+'/'+list.length+')</button><button onclick="listAll()" class="h-11 px-4 rounded-xl bg-slate-100 text-sm font-medium text-slate-700">Hiện tất cả</button></div>' : '') + '</div>';
+      }
+    }
+
+    document.getElementById('toggleFilterBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
+    document.getElementById('brandBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
+    document.getElementById('searchInput').oninput = (e) => { state.query = e.target.value; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    document.getElementById('chapterSelect').onchange = (e) => { state.chapter = e.target.value === 'all' ? 'all' : Number(e.target.value); state.lesson = 'all'; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    document.getElementById('lessonSelect').onchange = (e) => { state.lesson = e.target.value === 'all' ? 'all' : Number(e.target.value); state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    resetModeData();
+    render();
+  </script>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'jlpt-n2-tu-vung.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

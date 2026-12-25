@@ -1,0 +1,479 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { FilterStatus, StudyMode, VocabItem } from './types';
+import { INITIAL_VOCAB } from './data/vocabData';
+import { stopSpeaking } from './utils/tts';
+import { downloadStandaloneHtml } from './utils/exportHtml';
+import { Header } from './components/Header';
+import { BottomNav } from './components/BottomNav';
+import { ImportModal } from './components/ImportModal';
+import { FlashcardMode } from './components/modes/FlashcardMode';
+import { QuizMode } from './components/modes/QuizMode';
+import { MatchMode } from './components/modes/MatchMode';
+import { SentenceBuilderMode } from './components/modes/SentenceBuilderMode';
+import { ClozeMode } from './components/modes/ClozeMode';
+import { SpeedRunMode } from './components/modes/SpeedRunMode';
+import { MemoryMatchMode } from './components/modes/MemoryMatchMode';
+import { ListMode } from './components/modes/ListMode';
+
+const PROGRESS_STORAGE_KEY = 'jlpt-n2-progress-v1';
+const CUSTOM_VOCAB_STORAGE_KEY = 'jlpt-n2-vocab-v2';
+
+function loadProgress(): { hardIds: string[]; masteredIds: string[] } {
+  try {
+    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) return { hardIds: [], masteredIds: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      hardIds: Array.isArray(parsed.hardIds) ? parsed.hardIds : [],
+      masteredIds: Array.isArray(parsed.masteredIds) ? parsed.masteredIds : [],
+    };
+  } catch {
+    return { hardIds: [], masteredIds: [] };
+  }
+}
+
+function loadVocab(): VocabItem[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_VOCAB_STORAGE_KEY);
+    if (!raw) return INITIAL_VOCAB;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+    return INITIAL_VOCAB;
+  } catch {
+    return INITIAL_VOCAB;
+  }
+}
+
+export default function App() {
+  const [vocabList, setVocabList] = useState<VocabItem[]>(loadVocab);
+  const [activeMode, setActiveMode] = useState<StudyMode>('flashcard');
+  const [quizTab, setQuizTab] = useState<'mcq' | 'speedrun'>('mcq');
+  const [sentenceTab, setSentenceTab] = useState<'build' | 'cloze'>('build');
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+
+  const [selectedChapter, setSelectedChapter] = useState<number | 'all'>('all');
+  const [selectedLesson, setSelectedLesson] = useState<number | 'all'>('all');
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [hardIds, setHardIds] = useState<string[]>(() => loadProgress().hardIds);
+  const [masteredIds, setMasteredIds] = useState<string[]>(
+    () => loadProgress().masteredIds
+  );
+
+  // Persist progress to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        PROGRESS_STORAGE_KEY,
+        JSON.stringify({ hardIds, masteredIds })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [hardIds, masteredIds]);
+
+  const hardSet = useMemo(() => new Set(hardIds), [hardIds]);
+  const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
+
+  const toggleHard = (id: string) => {
+    setHardIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleMastered = (id: string) => {
+    setMasteredIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const availableChapters = useMemo(() => {
+    const map = new Map<number, { id: number; title: string; count: number }>();
+    vocabList.forEach((item) => {
+      const chId = item.chapter ?? item.lesson;
+      const existing = map.get(chId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(chId, {
+          id: chId,
+          title: item.chapterTitle || item.lessonTitle || `Chương ${chId}`,
+          count: 1,
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.id - b.id);
+  }, [vocabList]);
+
+  const availableLessons = useMemo(() => {
+    const map = new Map<
+      number,
+      { id: number; chapter: number; lessonNum: number; title: string; count: number }
+    >();
+    vocabList.forEach((item) => {
+      const existing = map.get(item.lesson);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(item.lesson, {
+          id: item.lesson,
+          chapter: item.chapter ?? item.lesson,
+          lessonNum: item.lessonNum ?? item.lesson,
+          title: item.lessonTitle || `Bài ${item.lessonNum ?? item.lesson}`,
+          count: 1,
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) =>
+      a.chapter !== b.chapter
+        ? a.chapter - b.chapter
+        : a.lessonNum !== b.lessonNum
+        ? a.lessonNum - b.lessonNum
+        : a.id - b.id
+    );
+  }, [vocabList]);
+
+  const filteredWords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return vocabList.filter((item) => {
+      const chId = item.chapter ?? item.lesson;
+      if (selectedChapter !== 'all' && chId !== selectedChapter) {
+        return false;
+      }
+      if (selectedLesson !== 'all' && item.lesson !== selectedLesson) {
+        return false;
+      }
+      if (filterStatus === 'hard' && !hardSet.has(item.id)) {
+        return false;
+      }
+      if (filterStatus === 'mastered' && !masteredSet.has(item.id)) {
+        return false;
+      }
+      if (filterStatus === 'unmastered' && masteredSet.has(item.id)) {
+        return false;
+      }
+      if (q) {
+        const extraHay = item.extraExamples
+          ? item.extraExamples.map((ex) => `${ex.jp} ${ex.vi}`).join(' ')
+          : '';
+        const hay = [
+          item.kanji,
+          item.hira,
+          item.hanViet,
+          item.meaning,
+          item.note,
+          item.exampleJp,
+          item.exampleVi,
+          extraHay,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [vocabList, selectedChapter, selectedLesson, filterStatus, searchQuery, hardSet, masteredSet]);
+
+  const { hardCount, masteredCount } = useMemo(() => {
+    let hard = 0;
+    let mastered = 0;
+    for (const item of vocabList) {
+      if (hardSet.has(item.id)) hard += 1;
+      if (masteredSet.has(item.id)) mastered += 1;
+    }
+    return { hardCount: hard, masteredCount: mastered };
+  }, [vocabList, hardSet, masteredSet]);
+
+  const sentenceCount = useMemo(() => {
+    let count = 0;
+    for (const item of filteredWords) {
+      if (item.tokens && item.tokens.length >= 3) count += 1;
+      if (item.extraExamples) {
+        for (const ex of item.extraExamples) {
+          if (ex.tokens && ex.tokens.length >= 3) count += 1;
+        }
+      }
+    }
+    return count;
+  }, [filteredWords]);
+
+  const hasActiveFilters =
+    selectedChapter !== 'all' ||
+    selectedLesson !== 'all' ||
+    filterStatus !== 'all' ||
+    searchQuery.trim().length > 0;
+
+  const handleChapterChange = (chapter: number | 'all') => {
+    setSelectedChapter(chapter);
+    setSelectedLesson('all');
+  };
+
+  const handleResetFilters = () => {
+    setSelectedChapter('all');
+    setSelectedLesson('all');
+    setFilterStatus('all');
+    setSearchQuery('');
+  };
+
+  const handleChangeMode = (mode: StudyMode) => {
+    stopSpeaking();
+    setActiveMode(mode);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleImportVocab = (items: VocabItem[], replace: boolean) => {
+    const next = replace ? items : [...vocabList, ...items];
+    setVocabList(next);
+    try {
+      localStorage.setItem(CUSTOM_VOCAB_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setSelectedChapter('all');
+    setSelectedLesson('all');
+    setFilterStatus('all');
+    setSearchQuery('');
+  };
+
+  const handleResetDefaultVocab = () => {
+    setVocabList(INITIAL_VOCAB);
+    try {
+      localStorage.removeItem(CUSTOM_VOCAB_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    handleResetFilters();
+  };
+
+  const activeLessonObj =
+    selectedLesson === 'all'
+      ? null
+      : availableLessons.find((l) => l.id === selectedLesson) ?? null;
+
+  const activeChapterObj =
+    selectedChapter === 'all'
+      ? null
+      : availableChapters.find((c) => c.id === selectedChapter) ?? null;
+
+  const activeLessonLabel = activeLessonObj
+    ? `${activeLessonObj.chapter === 13 ? '' : `C${activeLessonObj.chapter} · `}${
+        activeLessonObj.lessonNum === 6
+          ? activeLessonObj.title
+          : `Bài ${activeLessonObj.lessonNum}: ${activeLessonObj.title}`
+      }`
+    : activeChapterObj
+    ? activeChapterObj.id === 13
+      ? activeChapterObj.title
+      : `Chương ${activeChapterObj.id}: ${activeChapterObj.title}`
+    : `Tất cả ${availableChapters.length} chương`;
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col bg-[#F6FAFB]">
+      <Header
+        isPanelOpen={isPanelOpen}
+        onTogglePanel={() => setIsPanelOpen((o) => !o)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        selectedChapter={selectedChapter}
+        onChapterChange={handleChapterChange}
+        availableChapters={availableChapters}
+        selectedLesson={selectedLesson}
+        onLessonChange={setSelectedLesson}
+        availableLessons={availableLessons}
+        filterStatus={filterStatus}
+        onFilterStatusChange={setFilterStatus}
+        filteredCount={filteredWords.length}
+        totalCount={vocabList.length}
+        hardCount={hardCount}
+        masteredCount={masteredCount}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        onOpenImport={() => setIsImportOpen(true)}
+        onExportHtml={() => downloadStandaloneHtml(vocabList)}
+      />
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24">
+        {/* Quiet context subtitle */}
+        <div className="mb-3.5 flex items-center justify-between gap-2 text-xs text-slate-500">
+          <p className="truncate">
+            <span className="font-medium text-slate-700">{activeLessonLabel}</span>
+            <span aria-hidden="true" className="mx-1.5">·</span>
+            <span className="tabular-nums">{filteredWords.length} từ</span>
+            {activeMode === 'sentence' && (
+              <>
+                <span aria-hidden="true" className="mx-1.5">·</span>
+                <span className="tabular-nums">{sentenceCount} câu ví dụ</span>
+              </>
+            )}
+            {filterStatus !== 'all' && (
+              <>
+                <span aria-hidden="true" className="mx-1.5">·</span>
+                <span>
+                  {filterStatus === 'hard'
+                    ? 'Từ khó ★'
+                    : filterStatus === 'mastered'
+                    ? 'Đã thuộc ✓'
+                    : 'Chưa thuộc'}
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+
+        <div className="animate-gentle-in" key={activeMode}>
+          {activeMode === 'flashcard' && (
+            <FlashcardMode
+              words={filteredWords}
+              hardSet={hardSet}
+              masteredSet={masteredSet}
+              onToggleHard={toggleHard}
+              onToggleMastered={toggleMastered}
+              onResetFilters={handleResetFilters}
+            />
+          )}
+
+          {activeMode === 'quiz' && (
+            <div className="space-y-4">
+              <div className="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setQuizTab('mcq');
+                  }}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    quizTab === 'mcq'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Trắc nghiệm (5 chiều)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setQuizTab('speedrun');
+                  }}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    quizTab === 'speedrun'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Phản xạ 60s
+                </button>
+              </div>
+
+              {quizTab === 'mcq' ? (
+                <QuizMode
+                  words={filteredWords}
+                  allWords={vocabList}
+                  hardSet={hardSet}
+                  onToggleHard={toggleHard}
+                  onResetFilters={handleResetFilters}
+                />
+              ) : (
+                <SpeedRunMode
+                  words={filteredWords}
+                  allWords={vocabList}
+                  onResetFilters={handleResetFilters}
+                />
+              )}
+            </div>
+          )}
+
+          {activeMode === 'match' && (
+            <MatchMode
+              words={filteredWords}
+              allWords={vocabList}
+              onResetFilters={handleResetFilters}
+            />
+          )}
+
+          {activeMode === 'sentence' && (
+            <div className="space-y-4">
+              <div className="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setSentenceTab('build');
+                  }}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    sentenceTab === 'build'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sắp xếp câu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setSentenceTab('cloze');
+                  }}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    sentenceTab === 'cloze'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Điền chỗ trống
+                </button>
+              </div>
+
+              {sentenceTab === 'build' ? (
+                <SentenceBuilderMode
+                  words={filteredWords}
+                  onResetFilters={handleResetFilters}
+                />
+              ) : (
+                <ClozeMode
+                  words={filteredWords}
+                  allWords={vocabList}
+                  hardSet={hardSet}
+                  onToggleHard={toggleHard}
+                  onResetFilters={handleResetFilters}
+                />
+              )}
+            </div>
+          )}
+
+          {activeMode === 'memory' && (
+            <MemoryMatchMode
+              words={filteredWords}
+              allWords={vocabList}
+              onResetFilters={handleResetFilters}
+            />
+          )}
+
+          {activeMode === 'list' && (
+            <ListMode
+              words={filteredWords}
+              hardSet={hardSet}
+              masteredSet={masteredSet}
+              onToggleHard={toggleHard}
+              onToggleMastered={toggleMastered}
+              onResetFilters={handleResetFilters}
+            />
+          )}
+        </div>
+      </main>
+
+      <BottomNav activeMode={activeMode} onChangeMode={handleChangeMode} />
+
+      <ImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImport={handleImportVocab}
+        onResetDefault={handleResetDefaultVocab}
+      />
+    </div>
+  );
+}

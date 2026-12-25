@@ -1,0 +1,6 @@
+{
+  "name": "JLPT N2 Từ Vựng",
+  "description": "Ứng dụng học từ vựng JLPT N2 Mobile-First với 6 chế độ học tương tác, phát âm TTS và lưu tiến độ tự động.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,48 @@
+export interface SentenceToken {
+  text: string;
+  isParticle?: boolean;
+}
+
+export interface ExtraExample {
+  jp: string;
+  vi: string;
+  tokens: SentenceToken[];
+}
+
+export interface VocabItem {
+  id: string;
+  chapter?: number;
+  chapterTitle?: string;
+  lesson: number;
+  lessonNum?: number;
+  lessonTitle: string;
+  kanji: string;
+  hira: string;
+  hanViet: string;
+  meaning: string;
+  pos: string;
+  note: string;
+  exampleJp: string;
+  exampleVi: string;
+  tokens: SentenceToken[];
+  extraExamples?: ExtraExample[];
+}
+
+export type StudyMode =
+  | 'flashcard'
+  | 'quiz'
+  | 'match'
+  | 'sentence'
+  | 'memory'
+  | 'list';
+
+export type FilterStatus = 'all' | 'unmastered' | 'hard' | 'mastered';
+
+export type QuizDirection = 'jp-vi' | 'listen-vi' | 'vi-jp' | 'kanji-hira' | 'hira-kanji';
+
+export type MemoryPairMode = 'jp-vi' | 'kanji-kana';
+
+export interface ProgressState {
+  hardIds: string[];
+  masteredIds: string[];
+}
