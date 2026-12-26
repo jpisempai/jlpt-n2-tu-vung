@@ -78,6 +78,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   const [checkState, setCheckState] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [highlightParticles, setHighlightParticles] = useState(false);
   const [showTargetWord, setShowTargetWord] = useState(false);
+  const [showViMeaning, setShowViMeaning] = useState(true);
   const [hintUsed, setHintUsed] = useState(0);
 
   // JLPT N2 ★-slot format state
@@ -97,12 +98,15 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
     if (d === 'easy') {
       setHighlightParticles(true);
       setShowTargetWord(true);
+      setShowViMeaning(true);
     } else if (d === 'medium') {
       setHighlightParticles(false);
       setShowTargetWord(false);
+      setShowViMeaning(true);
     } else {
       setHighlightParticles(false);
       setShowTargetWord(false);
+      setShowViMeaning(false);
     }
   };
 
@@ -500,6 +504,18 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
             {showTargetWord ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             <span>Từ khóa</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setShowViMeaning((v) => !v)}
+            className={`min-h-[32px] px-2.5 rounded-lg font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              showViMeaning
+                ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            {showViMeaning ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span>Nghĩa Việt</span>
+          </button>
         </div>
       </div>
 
@@ -514,9 +530,16 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
                     distractorCount > 0 ? ` · Có ${distractorCount} thẻ gây nhiễu` : ''
                   }`}
             </p>
-            <h2 className="text-lg sm:text-xl font-semibold text-slate-900 leading-snug">
-              {current.vi}
-            </h2>
+            {showViMeaning ||
+            (format === 'full' ? checkState === 'correct' : starResult === 'correct') ? (
+              <h2 className="text-lg sm:text-xl font-semibold text-slate-900 leading-snug">
+                {current.vi}
+              </h2>
+            ) : (
+              <p className="text-sm font-medium text-slate-500 italic py-1">
+                Đã ẩn nghĩa tiếng Việt — tự sắp xếp theo cấu trúc tiếng Nhật
+              </p>
+            )}
             {showTargetWord && (
               <p className="text-xs text-slate-500 pt-1">
                 Từ trọng tâm:{' '}
@@ -815,6 +838,9 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
             {(format === 'full' ? checkState : starResult) === 'correct' && (
               <>
                 <p className="font-jp text-sm text-emerald-800">{current.jp}</p>
+                {!showViMeaning && (
+                  <p className="text-sm text-emerald-900">{current.vi}</p>
+                )}
                 <p className="text-xs text-emerald-700">
                   Từ trọng tâm: {current.kanji} ({current.hira})
                 </p>
