@@ -36,13 +36,41 @@ export type StudyMode =
   | 'memory'
   | 'list';
 
-export type FilterStatus = 'all' | 'unmastered' | 'hard' | 'mastered';
+export type FilterStatus = 'all' | 'due' | 'unmastered' | 'hard' | 'mastered';
 
 export type QuizDirection = 'jp-vi' | 'listen-vi' | 'vi-jp' | 'kanji-hira' | 'hira-kanji';
 
 export type MemoryPairMode = 'jp-vi' | 'kanji-kana';
 
+export type SrsRating = 'again' | 'hard' | 'good' | 'easy';
+
+export interface SrsEntry {
+  interval: number; // days
+  ease: number;
+  reps: number;
+  due: number; // epoch ms
+}
+
+export type SrsMap = Record<string, SrsEntry>;
+
+export interface DailyStats {
+  date: string; // YYYY-MM-DD local
+  reviewed: number;
+  streak: number;
+  goal: number;
+}
+
 export interface ProgressState {
   hardIds: string[];
   masteredIds: string[];
+}
+
+export interface BackupPayload {
+  version: number;
+  exportedAt: string;
+  hardIds: string[];
+  masteredIds: string[];
+  srsMap?: SrsMap;
+  dailyStats?: DailyStats;
+  speedRunBest?: number;
 }

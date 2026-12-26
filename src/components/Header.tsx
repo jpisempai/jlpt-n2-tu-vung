@@ -6,6 +6,8 @@ import {
   Upload,
   Download,
   RotateCcw,
+  Save,
+  FolderOpen,
 } from 'lucide-react';
 import { FilterStatus } from '../types';
 
@@ -38,12 +40,18 @@ interface HeaderProps {
   onFilterStatusChange: (status: FilterStatus) => void;
   filteredCount: number;
   totalCount: number;
+  dueCount: number;
   hardCount: number;
   masteredCount: number;
+  dailyGoal: number;
+  onDailyGoalChange: (goal: number) => void;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   onOpenImport: () => void;
   onExportHtml: () => void;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => void;
+  backupMessage: { type: 'ok' | 'error'; text: string } | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -61,15 +69,24 @@ export const Header: React.FC<HeaderProps> = ({
   onFilterStatusChange,
   filteredCount,
   totalCount,
+  dueCount,
   hardCount,
   masteredCount,
+  dailyGoal,
+  onDailyGoalChange,
   hasActiveFilters,
   onResetFilters,
   onOpenImport,
   onExportHtml,
+  onExportBackup,
+  onImportBackup,
+  backupMessage,
 }) => {
+  const backupInputRef = React.useRef<HTMLInputElement>(null);
+  const goalOptions = [10, 20, 30, 50];
   const statusOptions: { id: FilterStatus; label: string; count: number }[] = [
     { id: 'all', label: 'Tất cả', count: totalCount },
+    { id: 'due', label: 'Cần ôn', count: dueCount },
     { id: 'unmastered', label: 'Chưa thuộc', count: totalCount - masteredCount },
     { id: 'hard', label: 'Từ khó ★', count: hardCount },
     { id: 'mastered', label: 'Đã thuộc ✓', count: masteredCount },
@@ -208,7 +225,9 @@ export const Header: React.FC<HeaderProps> = ({
                       onClick={() => onFilterStatusChange(opt.id)}
                       className={`min-h-[38px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
                         active
-                          ? opt.id === 'hard'
+                          ? opt.id === 'due'
+                            ? 'bg-sky-600 text-white'
+                            : opt.id === 'hard'
                             ? 'bg-amber-500 text-white'
                             : opt.id === 'mastered'
                             ? 'bg-emerald-600 text-white'
@@ -223,39 +242,101 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
+            {/* Daily goal row */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-xs font-medium text-slate-500">Mục tiêu mỗi ngày</span>
+              <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg">
+                {goalOptions.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => onDailyGoalChange(g)}
+                    className={`min-h-[30px] px-2.5 rounded-md text-xs font-medium tabular-nums cursor-pointer transition-colors ${
+                      dailyGoal === g
+                        ? 'bg-white text-teal-700 shadow-xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {g} từ
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Utility row */}
-            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTogglePanel();
-                    onOpenImport();
-                  }}
-                  className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Nhập thêm</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onExportHtml}
-                  className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 border border-teal-200/80 hover:bg-teal-100/80 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Tải 1 file HTML</span>
-                </button>
+            <div className="pt-2.5 border-t border-slate-100 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onExportBackup}
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Save className="w-3.5 h-3.5 text-teal-600" />
+                    <span>Sao lưu tiến độ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => backupInputRef.current?.click()}
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-sky-600" />
+                    <span>Khôi phục</span>
+                  </button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) onImportBackup(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTogglePanel();
+                      onOpenImport();
+                    }}
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Nhập thêm từ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onExportHtml}
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 border border-teal-200/80 hover:bg-teal-100/80 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Tải 1 file HTML</span>
+                  </button>
+                </div>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={onResetFilters}
+                    className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Xóa bộ lọc</span>
+                  </button>
+                )}
               </div>
 
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={onResetFilters}
-                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              {backupMessage && (
+                <p
+                  className={`text-xs font-medium px-3 py-2 rounded-lg border ${
+                    backupMessage.type === 'ok'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Xóa bộ lọc</span>
-                </button>
+                  {backupMessage.text}
+                </p>
               )}
             </div>
           </div>

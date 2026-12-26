@@ -42,11 +42,20 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
           <select id="lessonSelect" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-500"></select>
         </div>
         <div id="statusBar" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <button onclick="exportBackup()" class="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Sao lưu tiến độ</button>
+            <button onclick="document.getElementById('backupFile').click()" class="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Khôi phục</button>
+            <input id="backupFile" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+          <span id="backupMsg" class="text-[11px] text-emerald-700 font-medium"></span>
+        </div>
       </div>
     </div>
   </header>
 
-  <main id="app" class="max-w-4xl mx-auto px-4 py-5"></main>
+  <div class="max-w-4xl mx-auto px-4 pt-3"><div id="dailyBar"></div></div>
+  <main id="app" class="max-w-4xl mx-auto px-4 py-4"></main>
 
   <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
     <div id="bottomNav" class="max-w-3xl mx-auto grid grid-cols-6 h-16"></div>
@@ -119,11 +128,45 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       return Math.min(100, Math.round((2 * ov * 100) / (A.length - 1 + B.length - 1)));
     }
 
+    const SRS_KEY = 'jlpt-n2-srs-v1';
+    const DAILY_KEY = 'jlpt-n2-daily-v1';
+    const DAY_MS = 86400000;
+    const todayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const ydayKey = () => todayKey(new Date(Date.now() - DAY_MS));
+
     let progress = { hardIds: [], masteredIds: [] };
     try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) progress = JSON.parse(raw); } catch (e) {}
     const hardSet = new Set(progress.hardIds || []);
     const masteredSet = new Set(progress.masteredIds || []);
     const saveProgress = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ hardIds: [...hardSet], masteredIds: [...masteredSet] })); } catch (e) {} };
+    let srsMap = {};
+    try { const raw = localStorage.getItem(SRS_KEY); if (raw) srsMap = JSON.parse(raw) || {}; } catch (e) {}
+    const saveSrs = () => { try { localStorage.setItem(SRS_KEY, JSON.stringify(srsMap)); } catch (e) {} };
+    let daily = { date: todayKey(), reviewed: 0, streak: 0, goal: 20 };
+    try {
+      const raw = localStorage.getItem(DAILY_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        const keep = p.date === ydayKey() && p.reviewed > 0;
+        daily = p.date === todayKey() ? { date: p.date, reviewed: p.reviewed||0, streak: p.streak||0, goal: p.goal||20 } : { date: todayKey(), reviewed: 0, streak: keep ? (p.streak||0) : 0, goal: p.goal||20 };
+      }
+    } catch (e) {}
+    const saveDaily = () => { try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch (e) {} };
+    const bumpDaily = (n) => {
+      const t = todayKey(), y = ydayKey(), same = daily.date === t, prev = same ? daily.reviewed : 0;
+      let st = daily.streak || 0;
+      if (prev === 0) st = (daily.date === y && st > 0) ? st + 1 : 1;
+      daily = { ...daily, date: t, reviewed: prev + (n||1), streak: st }; saveDaily();
+    };
+    const isDue = (id) => { const e = srsMap[id]; return !!(e && e.due <= Date.now()); };
+    const nextSrs = (prev, rating) => {
+      const now = Date.now(), ease = prev ? prev.ease : 2.5, reps = prev ? prev.reps : 0, iv = prev ? prev.interval : 0;
+      if (rating === 'again') return { interval: 0, ease: Math.max(1.3, +(ease-0.2).toFixed(2)), reps: 0, due: now + 600000 };
+      if (rating === 'hard') { const ni = reps === 0 ? 1 : Math.max(1, Math.round(iv*1.2)); return { interval: ni, ease: Math.max(1.3, +(ease-0.12).toFixed(2)), reps: reps+1, due: now + ni*DAY_MS }; }
+      if (rating === 'easy') { const ni = reps === 0 ? 4 : Math.max(4, Math.round(Math.max(1,iv)*ease*1.3)); return { interval: ni, ease: Math.min(3, +(ease+0.15).toFixed(2)), reps: reps+1, due: now + ni*DAY_MS }; }
+      const ni = reps === 0 ? 1 : (reps === 1 ? 3 : Math.max(4, Math.round(iv*ease)));
+      return { interval: ni, ease: +ease.toFixed(2), reps: reps+1, due: now + ni*DAY_MS };
+    };
     let speedBest = 0; try { speedBest = Number(localStorage.getItem(SPEED_BEST_KEY)) || 0; } catch (e) {}
     const saveSpeedBest = (v) => { speedBest = v; try { localStorage.setItem(SPEED_BEST_KEY, String(v)); } catch (e) {} };
 
@@ -132,13 +175,14 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       chapter: 'all', lesson: 'all', status: 'all', query: '',
       fcIdx: 0, fcFlip: false, fcHint: false,
       quizDir: 'jp-vi', quizSize: 20, quizQs: [], quizIdx: 0, quizPicked: null, quizScore: 0, quizStreak: 0, quizWrong: [],
+      mockPhase: 'setup', mockSize: 20, mockTimer: true, mockQs: [], mockAns: {}, mockIdx: 0, mockTotalSec: 0, mockLeft: 0, mockTimerId: null,
       srPhase: 'ready', srTime: 60, srScore: 0, srAnswered: 0, srStreak: 0, srBestStreak: 0, srCard: null, srHira: false, srTimerId: null,
       lsMcqQs: [], lsMcqIdx: 0, lsMcqPicked: null, lsMcqScore: 0,
       dictDeck: [], dictIdx: 0, dictVal: '', dictState: 'idle',
       spkDeck: [], spkIdx: 0, spkTranscript: '', spkMsg: '', spkListening: false, spkRec: null, spkRate: 1,
       matchLeft: [], matchRight: [], matchSelL: null, matchSelR: null, matchDone: new Set(), matchMoves: 0,
       sbDiff: 'medium', sbDeck: [], sbIdx: 0, sbBank: [], sbSel: [], sbState: 'idle', sbIncludeExtra: true, sbColorParticles: false, sbShowTarget: false, sbShowVi: true,
-      clQs: [], clIdx: 0, clPicked: null, clScore: 0, clStreak: 0, clWrong: [], clSize: 20, clExtra: true, clHira: false, clStyle: 'mcq', clTyped: '', clTypedState: 'idle',
+      clQs: [], clIdx: 0, clPicked: null, clScore: 0, clStreak: 0, clWrong: [], clSize: 20, clExtra: true, clHira: false, clShowVi: true, clStyle: 'mcq', clTyped: '', clTypedState: 'idle',
       memCount: 6, memMode: 'jp-vi', memCards: [], memFlip: [], memDone: new Set(), memMoves: 0, memLock: false,
       listVisible: LIST_PAGE_SIZE, readingAll: false, readingId: null, readingIdx: 0,
       ttsToken: 0, currentAudio: null
@@ -150,6 +194,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
     }
     function stopSrTimer() { if (state.srTimerId) { clearInterval(state.srTimerId); state.srTimerId = null; } }
+    function stopMockTimer() { if (state.mockTimerId) { clearInterval(state.mockTimerId); state.mockTimerId = null; } }
     function stopMic() { try { state.spkRec && state.spkRec.stop(); } catch (e) {} state.spkListening = false; }
 
     function tryUrl(url, token, rate) {
@@ -176,6 +221,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       return VOCAB.filter((w) => {
         if (state.chapter !== 'all' && chOf(w) !== state.chapter) return false;
         if (state.lesson !== 'all' && w.lesson !== state.lesson) return false;
+        if (state.status === 'due' && !isDue(w.id)) return false;
         if (state.status === 'hard' && !hardSet.has(w.id)) return false;
         if (state.status === 'mastered' && !masteredSet.has(w.id)) return false;
         if (state.status === 'unmastered' && masteredSet.has(w.id)) return false;
@@ -212,7 +258,10 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       document.getElementById('chapterSelect').innerHTML = '<option value="all">Tất cả chương ('+VOCAB.length+' từ)</option>' + chapters.map((c) => '<option value="'+c.id+'"'+(state.chapter===c.id?' selected':'')+'>'+esc(c.id===13?c.title:'Chương '+c.id+': '+c.title)+' ('+c.count+')</option>').join('');
       const sl = state.chapter === 'all' ? lessons : lessons.filter((l) => l.chapter === state.chapter);
       document.getElementById('lessonSelect').innerHTML = '<option value="all">'+(state.chapter==='all'?'Tất cả bài học':'Tất cả bài trong Chương '+state.chapter)+'</option>' + sl.map((l) => '<option value="'+l.id+'"'+(state.lesson===l.id?' selected':'')+'>'+esc((state.chapter==='all'?'C'+l.chapter+' · ':'')+(l.lessonNum===6?l.title:'Bài '+l.lessonNum+': '+l.title))+' ('+l.count+')</option>').join('');
-      document.getElementById('statusBar').innerHTML = [['all','Tất cả'],['unmastered','Chưa thuộc'],['hard','Từ khó ★'],['mastered','Đã thuộc ✓']].map(([id,l]) => '<button onclick="setStatus(\\''+id+'\\')" class="px-3 h-9 rounded-lg text-xs font-medium whitespace-nowrap '+(state.status===id?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">'+l+'</button>').join('');
+      document.getElementById('statusBar').innerHTML = [['all','Tất cả'],['due','Cần ôn'],['unmastered','Chưa thuộc'],['hard','Từ khó ★'],['mastered','Đã thuộc ✓']].map(([id,l]) => '<button onclick="setStatus(\\''+id+'\\')" class="px-3 h-9 rounded-lg text-xs font-medium whitespace-nowrap '+(state.status===id?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">'+l+'</button>').join('');
+      const dueCnt = VOCAB.filter((w) => isDue(w.id)).length;
+      const pct = Math.min(100, Math.round(((daily.reviewed||0)/(daily.goal||20))*100));
+      document.getElementById('dailyBar').innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-3 flex-1 min-w-0"><span class="font-semibold text-amber-600 whitespace-nowrap">🔥 '+(daily.streak||0)+' ngày</span><div class="flex-1 max-w-[160px] h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full '+(pct>=100?'bg-emerald-500':'bg-teal-500')+'" style="width:'+pct+'%"></div></div><span class="text-slate-600 tabular-nums whitespace-nowrap">'+(daily.reviewed||0)+'/'+(daily.goal||20)+'</span></div>'+(dueCnt>0?'<button onclick="setStatus(\\'due\\');setMode(\\'flashcard\\')" class="px-2.5 h-7 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-semibold whitespace-nowrap">Cần ôn: '+dueCnt+'</button>':'<span class="text-[11px] text-slate-400 whitespace-nowrap">Chưa có từ đến hạn</span>')+'</div>';
       document.getElementById('bottomNav').innerHTML = [['flashcard','Flashcard'],['quiz','Quiz'],['match','Nối từ'],['sentence','Ghép câu'],['memory','Lật hình'],['list','Danh sách']].map(([id,l]) => '<button onclick="setMode(\\''+id+'\\')" class="flex flex-col items-center justify-center text-[11px] font-medium '+(state.mode===id?'text-teal-700 border-t-2 border-teal-600 font-semibold':'text-slate-500')+'">'+l+'</button>').join('');
     }
 
@@ -301,12 +350,46 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     }
 
     window.setStatus = (s) => { state.status = s; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
-    window.setMode = (m) => { state.readingAll = false; stopAudio(); stopSrTimer(); stopMic(); state.mode = m; resetModeData(); render(); };
-    window.setQuizTab = (t) => { stopAudio(); stopSrTimer(); stopMic(); state.quizTab = t; if (t==='mcq') initQuiz(); else if (t==='ls') initListenSpeak(); else state.srPhase='ready'; render(); };
+    window.setMode = (m) => { state.readingAll = false; stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.mode = m; resetModeData(); render(); };
+    window.setQuizTab = (t) => { stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.quizTab = t; if (t==='mcq') initQuiz(); else if (t==='mock') state.mockPhase='setup'; else if (t==='ls') initListenSpeak(); else state.srPhase='ready'; render(); };
     window.setLsTab = (t) => { stopAudio(); stopMic(); state.lsTab = t; state.spkTranscript=''; state.spkMsg=''; render(); };
     window.setSentenceTab = (t) => { stopAudio(); state.sentenceTab = t; if (t==='build') initSentence(); else initCloze(); render(); };
     window.toggleHard = (id) => { hardSet.has(id) ? hardSet.delete(id) : hardSet.add(id); saveProgress(); render(); };
     window.toggleMaster = (id) => { masteredSet.has(id) ? masteredSet.delete(id) : masteredSet.add(id); saveProgress(); render(); };
+    window.rateWord = (id, r) => { srsMap[id] = nextSrs(srsMap[id], r); saveSrs(); bumpDaily(1); if (r==='again') { hardSet.add(id); saveProgress(); } const l = filtered(); if (l.length) { state.fcFlip=false; state.fcIdx=(state.fcIdx+1)%l.length; } render(); };
+    window.exportBackup = () => {
+      const payload = { version: 1, exportedAt: new Date().toISOString(), hardIds: [...hardSet], masteredIds: [...masteredSet], srsMap, dailyStats: daily, speedRunBest: speedBest };
+      const b = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const u = URL.createObjectURL(b), a = document.createElement('a'); a.href=u; a.download='jlpt-n2-tien-do-'+todayKey()+'.json'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u);
+      const m = document.getElementById('backupMsg'); if (m) m.textContent = 'Đã tải file sao lưu!';
+    };
+    const fmtClock = (s) => { s=Math.max(0,s); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+    window.mockStart = () => {
+      stopMockTimer(); const pool = filtered(), fb = VOCAB.length>=8?VOCAB:pool;
+      const secs = ['kanji-hira','hira-kanji','cloze','star'], base = Math.floor(state.mockSize/4), rem = state.mockSize%4, qs = [];
+      secs.forEach((sec, si) => {
+        const cnt = base + (si<rem?1:0);
+        if (sec==='kanji-hira'||sec==='hira-kanji') {
+          const cand = shuffle(pool.filter((w)=>w.kanji!==w.hira&&KANJI_RE.test(w.kanji)));
+          const src = cand.length>=cnt?cand:shuffle(fb.filter((w)=>w.kanji!==w.hira&&KANJI_RE.test(w.kanji)));
+          src.slice(0,cnt).forEach((w,i)=>{ const dist=pickDistractors(w,pool.length>=6?pool:fb,false); qs.push({id:sec+i+w.id,sec,t:w,prompt:sec==='kanji-hira'?w.kanji:w.hira,opts:dist.map((o)=>({id:o.id,lbl:sec==='kanji-hira'?o.hira:o.kanji})),ok:w.id}); });
+        } else if (sec==='cloze') {
+          let cp = shuffle(allSentences(pool).filter((s)=>s.masked)); if (cp.length<cnt) cp = shuffle(allSentences(fb).filter((s)=>s.masked));
+          cp.slice(0,cnt).forEach((s,i)=>{ const dist=pickDistractors(s.t,pool.length>=6?pool:fb,false); qs.push({id:'cl'+i+s.uid,sec,t:s.t,before:s.masked.before,after:s.masked.after,blank:s.masked.blankText,jp:s.jp,vi:s.vi,opts:dist.map((o)=>({id:o.id,lbl:o.kanji})),ok:s.t.id}); });
+        } else {
+          let sp = shuffle(buildSentenceExercises(pool,true).filter((e)=>e.tokens.length>=4)); if (sp.length<cnt) sp = shuffle(buildSentenceExercises(fb,true).filter((e)=>e.tokens.length>=4));
+          sp.slice(0,cnt).forEach((e,i)=>{ const tx=e.tokens.map((x)=>x.text), ch=[]; let cur=0; for(let k=0;k<4;k++){ const sz=Math.ceil((tx.length-cur)/(4-k)); ch.push(tx.slice(cur,cur+sz).join('')); cur+=sz; } const stIdx=Math.floor(Math.random()*4); qs.push({id:'st'+i+e.id,sec,t:{id:e.id,kanji:e.kanji},jp:e.jp,vi:e.vi,stIdx,opts:shuffle(ch.map((txt,ci)=>({id:'c'+ci,lbl:txt}))),ok:'c'+stIdx}); });
+        }
+      });
+      if (!qs.length) return;
+      const budget = qs.reduce((s,q)=>s+(q.sec==='star'?45:(q.sec==='cloze'?28:22)),0);
+      state.mockQs=qs; state.mockAns={}; state.mockIdx=0; state.mockTotalSec=budget; state.mockLeft=budget; state.mockPhase='running';
+      if (state.mockTimer) state.mockTimerId = setInterval(()=>{ state.mockLeft--; if (state.mockLeft<=0) { stopMockTimer(); window.mockSubmit(); } else render(); }, 1000);
+      render();
+    };
+    window.mockPick = (qid, oid) => { state.mockAns[qid] = oid; render(); };
+    window.mockSubmit = () => { stopMockTimer(); const n=Object.keys(state.mockAns).length; if (n>0) bumpDaily(n); state.mockPhase='result'; render(); };
+    window.clToggleVi = () => { state.clShowVi=!state.clShowVi; render(); };
     window.speakWordById = (id, r) => speakById(id, r);
     window.speakLs = (r) => { const q = state.lsMcqQs[state.lsMcqIdx]; if (q) speak(q.entry.jp, r); };
     window.speakDict = (r) => { const d = state.dictDeck[state.dictIdx]; if (d) speak(d.jp, r); };
@@ -388,9 +471,24 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
         app.innerHTML = '<div class="max-w-xl mx-auto space-y-4"><div class="flex justify-between text-xs text-slate-500 tabular-nums"><span>Thẻ '+((state.fcIdx%list.length)+1)+'/'+list.length+' · '+esc(lessonShort(w))+'</span><button onclick="state.fcHint=!state.fcHint;render();" class="px-2.5 h-8 rounded-lg bg-white border border-slate-200">'+(state.fcHint?'Ẩn Hira':'Hiện Hira')+'</button></div>' +
           '<div class="perspective" onclick="fcFlipToggle()"><div class="relative min-h-[340px] preserve-3d transition-transform duration-500 cursor-pointer '+(state.fcFlip?'rotate-y-180':'')+'"><div class="absolute inset-0 backface-hidden bg-white border border-slate-200 rounded-3xl p-6 flex flex-col justify-between text-center"><div><span class="text-xs text-slate-400">'+esc(w.pos)+'</span></div><div>'+(state.fcHint?'<p class="font-jp text-lg text-teal-600 mb-2">'+esc(w.hira)+'</p>':'')+'<h2 class="font-jp text-5xl font-semibold text-slate-900">'+esc(w.kanji)+'</h2><button onclick="event.stopPropagation();speakWordById(\\''+w.id+'\\')" class="mt-5 px-4 h-10 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium">Phát âm</button></div><p class="text-xs text-slate-400">Chạm để lật thẻ</p></div>' +
           '<div class="absolute inset-0 backface-hidden rotate-y-180 bg-white border border-teal-200 rounded-3xl p-6 flex flex-col justify-between overflow-y-auto"><div class="space-y-2.5"><div class="border-b border-slate-100 pb-2"><span class="font-jp text-2xl font-semibold">'+esc(w.kanji)+'</span> <span class="font-jp text-slate-500">'+esc(w.hira)+'</span></div><p class="text-xl font-semibold text-slate-900">'+esc(w.meaning)+'</p>'+(w.exampleJp?'<div class="bg-teal-50/60 rounded-xl p-3"><p class="font-jp text-sm font-medium">'+esc(w.exampleJp)+'</p><p class="text-xs text-slate-600 mt-1">'+esc(w.exampleVi)+'</p></div>':'')+'</div><div class="flex gap-2 pt-3" onclick="event.stopPropagation()"><button onclick="toggleHard(\\''+w.id+'\\')" class="flex-1 h-10 rounded-xl text-xs font-medium '+(isH?'bg-amber-500 text-white':'bg-amber-50 text-amber-700')+'">'+(isH?'★ Từ khó':'Đánh dấu ★')+'</button><button onclick="toggleMaster(\\''+w.id+'\\')" class="flex-1 h-10 rounded-xl text-xs font-medium '+(isM?'bg-emerald-600 text-white':'bg-emerald-50 text-emerald-700')+'">'+(isM?'✓ Đã thuộc':'Đánh dấu ✓')+'</button></div></div></div></div>' +
+          (state.fcFlip?'<div class="grid grid-cols-4 gap-2"><button onclick="rateWord(\\''+w.id+'\\',\\'again\\')" class="h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">Quên</button><button onclick="rateWord(\\''+w.id+'\\',\\'hard\\')" class="h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Khó</button><button onclick="rateWord(\\''+w.id+'\\',\\'good\\')" class="h-11 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold">Nhớ</button><button onclick="rateWord(\\''+w.id+'\\',\\'easy\\')" class="h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">Dễ</button></div>':'') +
           '<div class="grid grid-cols-3 gap-2"><button onclick="fcPrev()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Trước</button><button onclick="fcFlipToggle()" class="h-12 rounded-xl bg-teal-600 text-white text-sm font-medium">Lật thẻ</button><button onclick="fcNext()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Sau</button></div></div>';
       } else if (state.mode === 'quiz') {
-        const subTabs = '<div class="max-w-md mx-auto grid grid-cols-3 gap-1 p-1 bg-slate-200/70 rounded-xl mb-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.quizTab==='mcq'?'bg-white text-slate-900':'text-slate-600')+'">Trắc nghiệm</button><button onclick="setQuizTab(\\'ls\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.quizTab==='ls'?'bg-white text-slate-900':'text-slate-600')+'">Nghe & Nói</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.quizTab==='speed'?'bg-white text-slate-900':'text-slate-600')+'">Phản xạ 60s</button></div>';
+        const subTabs = '<div class="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl mb-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mcq'?'bg-white text-slate-900':'text-slate-600')+'">Trắc nghiệm</button><button onclick="setQuizTab(\\'mock\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mock'?'bg-white text-teal-700':'text-slate-600')+'">Đề JLPT</button><button onclick="setQuizTab(\\'ls\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='ls'?'bg-white text-slate-900':'text-slate-600')+'">Nghe & Nói</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='speed'?'bg-white text-slate-900':'text-slate-600')+'">Phản xạ</button></div>';
+        if (state.quizTab === 'mock') {
+          if (state.mockPhase === 'setup') {
+            app.innerHTML = subTabs + '<div class="max-w-xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-4"><h2 class="text-xl font-bold">Luyện đề mô phỏng JLPT N2</h2><p class="text-sm text-slate-500">Trộn Kanji→Hira, Hira→Kanji, Điền chỗ trống (ẩn nghĩa Việt), và Sắp xếp câu ★ N2.</p><div class="flex justify-center gap-2">'+[12,20,32].map((sz)=>'<button onclick="state.mockSize='+sz+';render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockSize===sz?'bg-teal-600 text-white':'bg-slate-100 text-slate-700')+'">'+sz+' câu</button>').join('')+'</div><div class="flex justify-center gap-2"><button onclick="state.mockTimer=true;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Bật đồng hồ</button><button onclick="state.mockTimer=false;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(!state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Tắt (Tự do)</button></div><button onclick="mockStart()" class="w-full h-12 rounded-2xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu làm đề</button></div>';
+          } else if (state.mockPhase === 'result') {
+            const ok = state.mockQs.filter((q)=>state.mockAns[q.id]===q.ok).length;
+            app.innerHTML = subTabs + '<div class="max-w-2xl mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-3"><h2 class="text-2xl font-bold">'+ok+'/'+state.mockQs.length+' câu đúng ('+Math.round((ok/Math.max(1,state.mockQs.length))*100)+'%)</h2><div class="flex justify-center gap-2"><button onclick="mockStart()" class="px-5 h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold">Đề mới</button><button onclick="state.mockPhase=\\'setup\\';render();" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Cấu hình</button></div></div><div class="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100">'+state.mockQs.map((q,i)=>{ const p=state.mockAns[q.id], g=p===q.ok, cl=q.opts.find((o)=>o.id===q.ok)?.lbl||''; return '<div class="p-4 text-sm space-y-1"><p class="text-xs font-semibold '+(g?'text-emerald-700':'text-rose-600')+'">Câu '+(i+1)+' · '+(g?'✓ Đúng':'✗ Sai')+'</p><p class="font-jp">'+esc(q.sec==='cloze'?(q.before+q.blank+q.after):(q.prompt||q.jp))+'</p>'+(q.vi?'<p class="text-xs text-slate-500">'+esc(q.vi)+'</p>':'')+'<p class="text-xs text-slate-600">Đáp án: <strong class="font-jp">'+esc(cl)+'</strong></p></div>'; }).join('')+'</div></div>';
+          } else {
+            const q = state.mockQs[state.mockIdx]; if (!q) return;
+            const pk = state.mockAns[q.id];
+            const body = (q.sec==='kanji-hira'||q.sec==='hira-kanji') ? '<p class="font-jp text-4xl font-semibold text-center py-4">'+esc(q.prompt)+'</p>' : (q.sec==='cloze' ? '<p class="font-jp text-xl py-2">'+esc(q.before)+'<span class="inline-block min-w-[60px] border-b-2 border-teal-500 text-center text-teal-600 mx-1">'+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'（　）')+'</span>'+esc(q.after)+'</p>' : '<div class="flex flex-wrap justify-center gap-2 py-3">'+[0,1,2,3].map((sl)=>'<span class="px-3 h-10 rounded-xl border-2 border-dashed flex items-center text-sm font-jp '+(sl===q.stIdx?'border-amber-400 bg-amber-50 text-amber-800':'border-slate-300 text-slate-400')+'">'+(sl===q.stIdx?('★ '+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'')):(sl+1))+'</span>').join('')+'</div>');
+            app.innerHTML = subTabs + '<div class="max-w-2xl mx-auto space-y-3"><div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs"><span class="font-semibold">Câu '+(state.mockIdx+1)+'/'+state.mockQs.length+'</span><div class="flex items-center gap-2">'+(state.mockTimer?'<span class="font-bold tabular-nums px-2 py-1 rounded bg-slate-100">'+fmtClock(state.mockLeft)+'</span>':'')+'<button onclick="mockSubmit()" class="px-3 h-8 rounded-lg bg-slate-900 text-white font-semibold">Nộp bài</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">'+body+'<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o,oi)=>'<button onclick="mockPick(\\''+q.id+'\\',\\''+o.id+'\\')" class="min-h-[50px] px-4 rounded-2xl border text-left font-jp '+(pk===o.id?'bg-teal-50 border-teal-500 font-semibold':'bg-white border-slate-200')+'">'+(oi+1)+'. '+esc(o.lbl)+'</button>').join('')+'</div><div class="flex justify-between"><button onclick="if(state.mockIdx>0){state.mockIdx--;render();}" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Trước</button><button onclick="if(state.mockIdx+1<state.mockQs.length){state.mockIdx++;render();}else mockSubmit();" class="px-4 h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold">'+(state.mockIdx+1<state.mockQs.length?'Câu tiếp':'Nộp bài')+'</button></div></div></div>';
+          }
+          return;
+        }
         if (state.quizTab === 'ls') {
           if (!state.lsMcqQs.length && !state.spkDeck.length) initListenSpeak();
           const lsBar = '<div class="max-w-xl mx-auto grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl mb-3 text-xs"><button onclick="setLsTab(\\'sentence-mcq\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='sentence-mcq'?'bg-white text-teal-700':'text-slate-600')+'">Nghe câu</button><button onclick="setLsTab(\\'dictation\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='dictation'?'bg-white text-teal-700':'text-slate-600')+'">Chép từ</button><button onclick="setLsTab(\\'speaking\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='speaking'?'bg-white text-teal-700':'text-slate-600')+'">Luyện nói</button></div>';
@@ -433,7 +531,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
           const bodyHtml = state.clStyle==='mcq'
             ? '<div class="grid grid-cols-2 gap-2.5">'+q.opts.map((o)=>{ let c='bg-white border-slate-200'; if (state.clPicked) c=o.id===q.ex.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.clPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="clAnswer(\\''+o.id+'\\')" class="min-h-[56px] px-3 rounded-2xl border text-left font-jp text-lg '+c+'">'+esc(o.kanji)+'</button>'; }).join('')+'</div>'
             : '<input id="clIn" value="'+esc(state.clTyped)+'" '+(ansDone?'disabled':'')+' placeholder="Nhập Kanji hoặc Hiragana..." class="w-full h-12 px-4 rounded-2xl border border-slate-300 font-jp text-lg" />'+(!ansDone?'<button onclick="clCheckTyped()" class="w-full h-11 rounded-xl bg-teal-600 text-white text-sm font-medium mt-2">Kiểm tra</button>':'');
-          app.innerHTML = subTabs + '<div class="max-w-xl mx-auto space-y-3">'+styleBar+'<div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-3"><p class="font-jp text-xl">'+esc(q.ex.before)+blankHtml+esc(q.ex.after)+'</p><p class="text-sm text-slate-600">'+esc(q.ex.vi)+'</p></div>'+bodyHtml+(ansDone?'<button onclick="clNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp</button>':'')+'</div>';
+          app.innerHTML = subTabs + '<div class="max-w-xl mx-auto space-y-3">'+styleBar+'<div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-3"><div class="flex justify-end"><button onclick="clToggleVi()" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium '+(state.clShowVi?'bg-white border-slate-200 text-slate-600':'bg-amber-50 border-amber-200 text-amber-800')+'">'+(state.clShowVi?'Ẩn nghĩa Việt':'Hiện nghĩa Việt')+'</button></div><p class="font-jp text-xl">'+esc(q.ex.before)+blankHtml+esc(q.ex.after)+'</p>'+((state.clShowVi||ansDone)?'<p class="text-sm text-slate-600">'+esc(q.ex.vi)+'</p>':'<p class="text-xs italic text-slate-400">Đã ẩn nghĩa tiếng Việt — chọn theo ngữ cảnh câu</p>')+'</div>'+bodyHtml+(ansDone?'<button onclick="clNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp</button>':'')+'</div>';
           return;
         }
         if (!state.sbDeck.length) initSentence(); const cur = state.sbDeck[state.sbIdx]; if (!cur) return;
@@ -456,6 +554,20 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     document.getElementById('searchInput').oninput = (e) => { state.query = e.target.value; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
     document.getElementById('chapterSelect').onchange = (e) => { state.chapter = e.target.value === 'all' ? 'all' : Number(e.target.value); state.lesson = 'all'; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
     document.getElementById('lessonSelect').onchange = (e) => { state.lesson = e.target.value === 'all' ? 'all' : Number(e.target.value); state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    document.getElementById('backupFile').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
+      const msg = document.getElementById('backupMsg');
+      try {
+        const p = JSON.parse(await f.text());
+        if (!Array.isArray(p.hardIds) || !Array.isArray(p.masteredIds)) throw new Error('bad');
+        hardSet.clear(); p.hardIds.forEach((id) => hardSet.add(id));
+        masteredSet.clear(); p.masteredIds.forEach((id) => masteredSet.add(id)); saveProgress();
+        if (p.srsMap && typeof p.srsMap === 'object') { srsMap = p.srsMap; saveSrs(); }
+        if (p.dailyStats && typeof p.dailyStats === 'object') { daily = p.dailyStats; saveDaily(); }
+        if (msg) msg.textContent = 'Đã khôi phục ' + masteredSet.size + ' đã thuộc!';
+        render();
+      } catch (err) { if (msg) { msg.className='text-[11px] text-rose-600 font-medium'; msg.textContent='File JSON không hợp lệ.'; } }
+    };
     resetModeData();
     render();
   </script>

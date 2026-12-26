@@ -10,15 +10,18 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { VocabItem } from '../../types';
+import { SrsMap, SrsRating, VocabItem } from '../../types';
 import { shuffleArray } from '../../data/vocabData';
 import { speakJapanese } from '../../utils/tts';
+import { formatIntervalLabel } from '../../utils/srs';
 import { EmptyState } from '../EmptyState';
 
 interface FlashcardModeProps {
   words: VocabItem[];
   hardSet: Set<string>;
   masteredSet: Set<string>;
+  srsMap: SrsMap;
+  onRateWord: (id: string, rating: SrsRating) => void;
   onToggleHard: (id: string) => void;
   onToggleMastered: (id: string) => void;
   onResetFilters: () => void;
@@ -28,6 +31,8 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
   words,
   hardSet,
   masteredSet,
+  srsMap,
+  onRateWord,
   onToggleHard,
   onToggleMastered,
   onResetFilters,
@@ -384,6 +389,58 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Spaced Repetition (SRS) Rating Bar when card is flipped */}
+      {isFlipped && (
+        <div className="space-y-1.5 animate-gentle-in">
+          <p className="text-[11px] font-medium text-slate-500 text-center">
+            Mức độ nhớ để lên lịch ôn lại:
+          </p>
+          <div className="grid grid-cols-4 gap-2">
+            {(
+              [
+                {
+                  rating: 'again',
+                  label: 'Quên',
+                  cls: 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100',
+                },
+                {
+                  rating: 'hard',
+                  label: 'Khó',
+                  cls: 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100',
+                },
+                {
+                  rating: 'good',
+                  label: 'Nhớ',
+                  cls: 'bg-sky-50 border-sky-200 text-sky-800 hover:bg-sky-100',
+                },
+                {
+                  rating: 'easy',
+                  label: 'Dễ',
+                  cls: 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100',
+                },
+              ] as { rating: SrsRating; label: string; cls: string }[]
+            ).map((btn) => (
+              <button
+                key={btn.rating}
+                type="button"
+                onClick={() => {
+                  onRateWord(current.id, btn.rating);
+                  handleNext();
+                }}
+                className={`min-h-[50px] px-2 py-1.5 rounded-xl border flex flex-col items-center justify-center transition-colors cursor-pointer active:scale-[0.98] ${btn.cls}`}
+              >
+                <span className="text-xs sm:text-sm font-semibold leading-tight">
+                  {btn.label}
+                </span>
+                <span className="text-[10px] opacity-80 tabular-nums mt-0.5">
+                  {formatIntervalLabel(srsMap[current.id], btn.rating)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Navigation buttons */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-1">

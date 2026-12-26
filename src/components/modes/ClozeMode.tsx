@@ -10,6 +10,8 @@ import {
   Star,
   Lightbulb,
   Keyboard,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { VocabItem } from '../../types';
 import { shuffleArray } from '../../data/vocabData';
@@ -105,6 +107,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   const [includeExtras, setIncludeExtras] = useState(true);
   const [sessionSize, setSessionSize] = useState<number>(20);
   const [showOptionHira, setShowOptionHira] = useState(false);
+  const [showViMeaning, setShowViMeaning] = useState(true);
   const [questions, setQuestions] = useState<ClozeQuestion[]>([]);
   const [qIndex, setQIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -446,6 +449,23 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
               Kèm Hira
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowViMeaning((v) => !v)}
+            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              showViMeaning
+                ? 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                : 'bg-amber-50 border border-amber-200/80 text-amber-800'
+            }`}
+          >
+            {showViMeaning ? (
+              <Eye className="w-3.5 h-3.5" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+            <span>Nghĩa Việt</span>
+          </button>
         </div>
       </div>
 
@@ -510,7 +530,13 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
         )}
 
         <div className="pt-3 border-t border-slate-100 flex items-start justify-between gap-3">
-          <p className="text-sm text-slate-600 leading-relaxed">{exercise.vi}</p>
+          {showViMeaning || isAnswered ? (
+            <p className="text-sm text-slate-600 leading-relaxed">{exercise.vi}</p>
+          ) : (
+            <p className="text-sm italic text-slate-400 leading-relaxed">
+              Đã ẩn nghĩa tiếng Việt — chọn từ dựa vào ngữ cảnh câu
+            </p>
+          )}
           {isAnswered && (
             <button
               type="button"

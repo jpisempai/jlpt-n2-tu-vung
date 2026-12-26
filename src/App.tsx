@@ -1,13 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FilterStatus, StudyMode, VocabItem } from './types';
+import { Flame } from 'lucide-react';
+import { DailyStats, FilterStatus, SrsMap, SrsRating, StudyMode, VocabItem } from './types';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { stopSpeaking } from './utils/tts';
 import { downloadStandaloneHtml } from './utils/exportHtml';
+import {
+  computeNextSrs,
+  incrementDailyReview,
+  isWordDue,
+  loadDailyStats,
+  loadSrsMap,
+  saveDailyStats,
+  saveSrsMap,
+} from './utils/srs';
+import { downloadProgressBackup, parseProgressBackup } from './utils/backup';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { ImportModal } from './components/ImportModal';
 import { FlashcardMode } from './components/modes/FlashcardMode';
 import { QuizMode } from './components/modes/QuizMode';
+import { MockExamMode } from './components/modes/MockExamMode';
 import { MatchMode } from './components/modes/MatchMode';
 import { SentenceBuilderMode } from './components/modes/SentenceBuilderMode';
 import { ClozeMode } from './components/modes/ClozeMode';
@@ -50,10 +62,13 @@ function loadVocab(): VocabItem[] {
 export default function App() {
   const [vocabList, setVocabList] = useState<VocabItem[]>(loadVocab);
   const [activeMode, setActiveMode] = useState<StudyMode>('flashcard');
-  const [quizTab, setQuizTab] = useState<'mcq' | 'listen-speak' | 'speedrun'>('mcq');
+  const [quizTab, setQuizTab] = useState<'mcq' | 'mock' | 'listen-speak' | 'speedrun'>('mcq');
   const [sentenceTab, setSentenceTab] = useState<'build' | 'cloze'>('build');
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(
+    null
+  );
 
   const [selectedChapter, setSelectedChapter] = useState<number | 'all'>('all');
   const [selectedLesson, setSelectedLesson] = useState<number | 'all'>('all');
@@ -64,6 +79,8 @@ export default function App() {
   const [masteredIds, setMasteredIds] = useState<string[]>(
     () => loadProgress().masteredIds
   );
+  const [srsMap, setSrsMap] = useState<SrsMap>(() => loadSrsMap());
+  const [dailyStats, setDailyStats] = useState<DailyStats>(() => loadDailyStats());
 
   // Persist progress to localStorage
   useEffect(() => {
@@ -77,6 +94,14 @@ export default function App() {
     }
   }, [hardIds, masteredIds]);
 
+  useEffect(() => {
+    saveSrsMap(srsMap);
+  }, [srsMap]);
+
+  useEffect(() => {
+    saveDailyStats(dailyStats);
+  }, [dailyStats]);
+
   const hardSet = useMemo(() => new Set(hardIds), [hardIds]);
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
 
@@ -86,10 +111,73 @@ export default function App() {
     );
   };
 
+  const markManyHard = (ids: string[]) => {
+    setHardIds((prev) => Array.from(new Set([...prev, ...ids])));
+  };
+
   const toggleMastered = (id: string) => {
     setMasteredIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
+  };
+
+  const handleRecordPractice = (count = 1) => {
+    setDailyStats((prev) => incrementDailyReview(prev, count));
+  };
+
+  const handleRateWord = (id: string, rating: SrsRating) => {
+    setSrsMap((prev) => ({
+      ...prev,
+      [id]: computeNextSrs(prev[id], rating),
+    }));
+    handleRecordPractice(1);
+    if (rating === 'again') {
+      setHardIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    }
+  };
+
+  const handleDailyGoalChange = (goal: number) => {
+    setDailyStats((prev) => ({ ...prev, goal }));
+  };
+
+  const handleExportBackup = () => {
+    downloadProgressBackup({ hardIds, masteredIds, srsMap, dailyStats });
+    setBackupMessage({
+      type: 'ok',
+      text: `Đã tải file sao lưu tiến độ (${masteredIds.length} đã thuộc, ${hardIds.length} từ khó, ${Object.keys(srsMap).length} lịch ôn).`,
+    });
+  };
+
+  const handleImportBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      const result = parseProgressBackup(text);
+      if (!result.ok) {
+        setBackupMessage({ type: 'error', text: result.error });
+        return;
+      }
+      setHardIds(result.data.hardIds);
+      setMasteredIds(result.data.masteredIds);
+      if (result.data.srsMap) {
+        setSrsMap(result.data.srsMap);
+      }
+      if (result.data.dailyStats) {
+        setDailyStats(result.data.dailyStats);
+      }
+      if (typeof result.data.speedRunBest === 'number') {
+        try {
+          localStorage.setItem('jlpt-n2-speedrun-best-v1', String(result.data.speedRunBest));
+        } catch {
+          // Ignore
+        }
+      }
+      setBackupMessage({
+        type: 'ok',
+        text: `Đã khôi phục: ${result.data.masteredIds.length} từ đã thuộc, ${result.data.hardIds.length} từ khó.`,
+      });
+    } catch {
+      setBackupMessage({ type: 'error', text: 'Không đọc được file sao lưu.' });
+    }
   };
 
   const availableChapters = useMemo(() => {
@@ -148,6 +236,9 @@ export default function App() {
       if (selectedLesson !== 'all' && item.lesson !== selectedLesson) {
         return false;
       }
+      if (filterStatus === 'due' && !isWordDue(srsMap[item.id])) {
+        return false;
+      }
       if (filterStatus === 'hard' && !hardSet.has(item.id)) {
         return false;
       }
@@ -177,17 +268,29 @@ export default function App() {
       }
       return true;
     });
-  }, [vocabList, selectedChapter, selectedLesson, filterStatus, searchQuery, hardSet, masteredSet]);
+  }, [
+    vocabList,
+    selectedChapter,
+    selectedLesson,
+    filterStatus,
+    searchQuery,
+    hardSet,
+    masteredSet,
+    srsMap,
+  ]);
 
-  const { hardCount, masteredCount } = useMemo(() => {
+  const { dueCount, hardCount, masteredCount } = useMemo(() => {
+    const now = Date.now();
+    let due = 0;
     let hard = 0;
     let mastered = 0;
     for (const item of vocabList) {
+      if (isWordDue(srsMap[item.id], now)) due += 1;
       if (hardSet.has(item.id)) hard += 1;
       if (masteredSet.has(item.id)) mastered += 1;
     }
-    return { hardCount: hard, masteredCount: mastered };
-  }, [vocabList, hardSet, masteredSet]);
+    return { dueCount: due, hardCount: hard, masteredCount: mastered };
+  }, [vocabList, hardSet, masteredSet, srsMap]);
 
   const sentenceCount = useMemo(() => {
     let count = 0;
@@ -289,15 +392,67 @@ export default function App() {
         onFilterStatusChange={setFilterStatus}
         filteredCount={filteredWords.length}
         totalCount={vocabList.length}
+        dueCount={dueCount}
         hardCount={hardCount}
         masteredCount={masteredCount}
+        dailyGoal={dailyStats.goal}
+        onDailyGoalChange={handleDailyGoalChange}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
         onOpenImport={() => setIsImportOpen(true)}
         onExportHtml={() => downloadStandaloneHtml(vocabList)}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+        backupMessage={backupMessage}
       />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24">
+        {/* Daily goal / SRS compact strip */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-2 text-xs">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 font-semibold text-amber-600 whitespace-nowrap tabular-nums">
+              <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+              {dailyStats.streak} ngày
+            </span>
+            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[180px]">
+              <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    dailyStats.reviewed >= dailyStats.goal ? 'bg-emerald-500' : 'bg-teal-500'
+                  }`}
+                  style={{
+                    width: `${Math.min(100, Math.round((dailyStats.reviewed / dailyStats.goal) * 100))}%`,
+                  }}
+                />
+              </div>
+              <span className="text-slate-600 font-medium tabular-nums whitespace-nowrap">
+                {dailyStats.reviewed}/{dailyStats.goal}
+              </span>
+            </div>
+          </div>
+
+          {dueCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterStatus(filterStatus === 'due' ? 'all' : 'due');
+                setActiveMode('flashcard');
+              }}
+              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                filterStatus === 'due'
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+              }`}
+            >
+              {filterStatus === 'due' ? 'Đang ôn đến hạn' : `Cần ôn hôm nay: ${dueCount}`}
+            </button>
+          ) : (
+            <span className="text-[11px] text-slate-400 whitespace-nowrap">
+              {dailyStats.reviewed >= dailyStats.goal ? 'Đạt mục tiêu hôm nay ✓' : 'Chưa có từ đến hạn'}
+            </span>
+          )}
+        </div>
+
         {/* Quiet context subtitle */}
         <div className="mb-3.5 flex items-center justify-between gap-2 text-xs text-slate-500">
           <p className="truncate">
@@ -314,7 +469,9 @@ export default function App() {
               <>
                 <span aria-hidden="true" className="mx-1.5">·</span>
                 <span>
-                  {filterStatus === 'hard'
+                  {filterStatus === 'due'
+                    ? 'Cần ôn hôm nay'
+                    : filterStatus === 'hard'
                     ? 'Từ khó ★'
                     : filterStatus === 'mastered'
                     ? 'Đã thuộc ✓'
@@ -331,6 +488,8 @@ export default function App() {
               words={filteredWords}
               hardSet={hardSet}
               masteredSet={masteredSet}
+              srsMap={srsMap}
+              onRateWord={handleRateWord}
               onToggleHard={toggleHard}
               onToggleMastered={toggleMastered}
               onResetFilters={handleResetFilters}
@@ -339,14 +498,14 @@ export default function App() {
 
           {activeMode === 'quiz' && (
             <div className="space-y-4">
-              <div className="max-w-md mx-auto grid grid-cols-3 gap-1 p-1 bg-slate-200/70 rounded-xl">
+              <div className="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl">
                 <button
                   type="button"
                   onClick={() => {
                     stopSpeaking();
                     setQuizTab('mcq');
                   }}
-                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     quizTab === 'mcq'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -358,9 +517,23 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     stopSpeaking();
+                    setQuizTab('mock');
+                  }}
+                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    quizTab === 'mock'
+                      ? 'bg-white text-teal-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Đề JLPT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
                     setQuizTab('listen-speak');
                   }}
-                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     quizTab === 'listen-speak'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -374,13 +547,13 @@ export default function App() {
                     stopSpeaking();
                     setQuizTab('speedrun');
                   }}
-                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     quizTab === 'speedrun'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Phản xạ 60s
+                  Phản xạ
                 </button>
               </div>
 
@@ -390,6 +563,15 @@ export default function App() {
                   allWords={vocabList}
                   hardSet={hardSet}
                   onToggleHard={toggleHard}
+                  onResetFilters={handleResetFilters}
+                />
+              ) : quizTab === 'mock' ? (
+                <MockExamMode
+                  words={filteredWords}
+                  allWords={vocabList}
+                  hardSet={hardSet}
+                  onMarkManyHard={markManyHard}
+                  onRecordPractice={handleRecordPractice}
                   onResetFilters={handleResetFilters}
                 />
               ) : quizTab === 'listen-speak' ? (
