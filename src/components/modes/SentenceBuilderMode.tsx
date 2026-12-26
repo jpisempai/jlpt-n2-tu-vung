@@ -11,16 +11,22 @@ import {
   ChevronLeft,
   ChevronRight,
   Shuffle,
+  Star,
+  Lock,
 } from 'lucide-react';
 import { SentenceToken, VocabItem } from '../../types';
 import { shuffleArray } from '../../data/vocabData';
 import { speakJapanese } from '../../utils/tts';
+import { buildStarChunks, DISTRACTOR_PARTICLES } from '../../utils/japaneseMatch';
 import { EmptyState } from '../EmptyState';
 
 interface SentenceBuilderModeProps {
   words: VocabItem[];
   onResetFilters: () => void;
 }
+
+type Difficulty = 'easy' | 'medium' | 'hard';
+type BuildFormat = 'full' | 'star';
 
 interface SentenceExercise {
   uid: string;
@@ -41,26 +47,69 @@ interface BankToken {
   uid: string;
   text: string;
   isParticle?: boolean;
+  isDistractor?: boolean;
 }
+
+interface StarChallenge {
+  chunks: string[];
+  starIndex: number;
+  options: { uid: string; text: string }[];
+}
+
+const DIFFICULTIES: { id: Difficulty; label: string; distractors: number }[] = [
+  { id: 'easy', label: 'Dễ', distractors: 0 },
+  { id: 'medium', label: 'Vừa', distractors: 2 },
+  { id: 'hard', label: 'Khó', distractors: 3 },
+];
 
 export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   words,
   onResetFilters,
 }) => {
+  const [format, setFormat] = useState<BuildFormat>('full');
+  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [includeExtras, setIncludeExtras] = useState(true);
   const [deck, setDeck] = useState<SentenceExercise[]>([]);
   const [index, setIndex] = useState(0);
+
+  // Full sentence builder state
   const [bank, setBank] = useState<BankToken[]>([]);
   const [selected, setSelected] = useState<BankToken[]>([]);
   const [checkState, setCheckState] = useState<'idle' | 'correct' | 'wrong'>('idle');
-  const [highlightParticles, setHighlightParticles] = useState(true);
-  const [showTargetWord, setShowTargetWord] = useState(true);
+  const [highlightParticles, setHighlightParticles] = useState(false);
+  const [showTargetWord, setShowTargetWord] = useState(false);
   const [hintUsed, setHintUsed] = useState(0);
+
+  // JLPT N2 ★-slot format state
+  const [starData, setStarData] = useState<StarChallenge | null>(null);
+  const [starOrder, setStarOrder] = useState<({ uid: string; text: string } | null)[]>([
+    null,
+    null,
+    null,
+    null,
+  ]);
+  const [starPickedAnswer, setStarPickedAnswer] = useState<string | null>(null);
+  const [starResult, setStarResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
+
+  // Apply difficulty presets when user switches Dễ / Vừa / Khó
+  const handleSelectDifficulty = (d: Difficulty) => {
+    setDifficulty(d);
+    if (d === 'easy') {
+      setHighlightParticles(true);
+      setShowTargetWord(true);
+    } else if (d === 'medium') {
+      setHighlightParticles(false);
+      setShowTargetWord(false);
+    } else {
+      setHighlightParticles(false);
+      setShowTargetWord(false);
+    }
+  };
 
   const exercises = useMemo<SentenceExercise[]>(() => {
     const list: SentenceExercise[] = [];
     words.forEach((w) => {
-      if (w.tokens && w.tokens.length >= 3) {
+      if (w.tokens && w.tokens.length >= (format === 'star' ? 4 : 3)) {
         list.push({
           uid: `${w.id}-main`,
           wordId: w.id,
@@ -78,7 +127,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
       }
       if (includeExtras && w.extraExamples && w.extraExamples.length > 0) {
         w.extraExamples.forEach((ex, i) => {
-          if (ex.tokens && ex.tokens.length >= 3) {
+          if (ex.tokens && ex.tokens.length >= (format === 'star' ? 4 : 3)) {
             list.push({
               uid: `${w.id}-ext-${i}`,
               wordId: w.id,
@@ -98,11 +147,12 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
       }
     });
     return list;
-  }, [words, includeExtras]);
+  }, [words, includeExtras, format]);
 
   const sig = useMemo(
-    () => `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}-${includeExtras}`,
-    [words, includeExtras]
+    () =>
+      `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}-${includeExtras}-${format}`,
+    [words, includeExtras, format]
   );
 
   useEffect(() => {
@@ -112,23 +162,83 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   }, [sig]);
 
   const current = deck[index];
+  const distractorCount =
+    DIFFICULTIES.find((d) => d.id === difficulty)?.distractors ?? 0;
 
-  const initQuestion = (item?: SentenceExercise) => {
+  const initFullQuestion = (item?: SentenceExercise) => {
     if (!item) return;
     const rawTokens: BankToken[] = item.tokens.map((t: SentenceToken, i: number) => ({
       uid: `${item.uid}-tok-${i}`,
       text: t.text,
       isParticle: t.isParticle,
     }));
-    setBank(shuffleArray(rawTokens));
+
+    const extras: BankToken[] = [];
+    if (distractorCount > 0) {
+      const existingTexts = new Set(item.tokens.map((t) => t.text));
+      const candidateParticles = shuffleArray(
+        DISTRACTOR_PARTICLES.filter((p) => !existingTexts.has(p))
+      );
+      const particleSlots = difficulty === 'hard' ? 2 : 1;
+      for (let i = 0; i < Math.min(particleSlots, candidateParticles.length); i++) {
+        extras.push({
+          uid: `${item.uid}-dist-p-${i}`,
+          text: candidateParticles[i],
+          isParticle: true,
+          isDistractor: true,
+        });
+      }
+      // Pull random word chunk distractors from neighbor exercises
+      let tries = 0;
+      while (extras.length < distractorCount && tries < 25 && deck.length > 1) {
+        tries += 1;
+        const other = deck[Math.floor(Math.random() * deck.length)];
+        if (!other || other.uid === item.uid) continue;
+        const nonParticle = other.tokens.filter((t) => !t.isParticle && t.text.length >= 2);
+        const pick = nonParticle[Math.floor(Math.random() * nonParticle.length)];
+        if (pick && !existingTexts.has(pick.text) && !extras.some((e) => e.text === pick.text)) {
+          extras.push({
+            uid: `${item.uid}-dist-w-${extras.length}`,
+            text: pick.text,
+            isParticle: false,
+            isDistractor: true,
+          });
+        }
+      }
+    }
+
+    setBank(shuffleArray([...rawTokens, ...extras]));
     setSelected([]);
     setCheckState('idle');
     setHintUsed(0);
   };
 
+  const initStarQuestion = (item?: SentenceExercise) => {
+    if (!item) {
+      setStarData(null);
+      return;
+    }
+    const built = buildStarChunks(item.tokens);
+    if (!built) {
+      setStarData(null);
+      return;
+    }
+    const options = shuffleArray(
+      built.chunks.map((text, i) => ({ uid: `${item.uid}-sc-${i}`, text }))
+    );
+    setStarData({ chunks: built.chunks, starIndex: built.starIndex, options });
+    setStarOrder([null, null, null, null]);
+    setStarPickedAnswer(null);
+    setStarResult('idle');
+  };
+
   useEffect(() => {
-    initQuestion(current);
-  }, [current?.uid]);
+    if (format === 'full') {
+      initFullQuestion(current);
+    } else {
+      initStarQuestion(current);
+    }
+  }, [current?.uid, difficulty, format]);
 
   if (exercises.length === 0) {
     return (
@@ -143,6 +253,9 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   if (!current) return null;
 
   const expectedTexts = current.tokens.map((t) => t.text);
+  const canListenBeforeCheck =
+    difficulty !== 'hard' ||
+    (format === 'full' ? checkState === 'correct' : starResult === 'correct');
 
   const handleSelectBank = (tok: BankToken) => {
     if (checkState === 'correct') return;
@@ -159,8 +272,15 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   };
 
   const handleClear = () => {
-    if (checkState === 'correct') return;
-    initQuestion(current);
+    if (format === 'full') {
+      if (checkState === 'correct') return;
+      initFullQuestion(current);
+    } else {
+      if (starResult === 'correct') return;
+      setStarOrder([null, null, null, null]);
+      setStarPickedAnswer(null);
+      setStarResult('idle');
+    }
   };
 
   const handleHint = () => {
@@ -180,17 +300,19 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
     const kept = selected.slice(0, matchLen);
     const returned = selected.slice(matchLen);
     const pool = [...bank, ...returned];
-    const foundIdx = pool.findIndex((t) => t.text === neededText);
-    if (foundIdx === -1) return;
+    // Prefer real matching token over distractor when identical text exists
+    const foundIdx = pool.findIndex((t) => t.text === neededText && !t.isDistractor);
+    const idx = foundIdx !== -1 ? foundIdx : pool.findIndex((t) => t.text === neededText);
+    if (idx === -1) return;
 
-    const nextTok = pool[foundIdx];
-    const remaining = pool.filter((_, idx) => idx !== foundIdx);
+    const nextTok = pool[idx];
+    const remaining = pool.filter((_, i) => i !== idx);
     setSelected([...kept, nextTok]);
     setBank(remaining);
     setHintUsed((h) => h + 1);
   };
 
-  const handleCheck = () => {
+  const handleCheckFull = () => {
     if (selected.length !== expectedTexts.length) {
       setCheckState('wrong');
       return;
@@ -202,14 +324,51 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
     }
   };
 
-  const handleNext = () => {
-    setIndex((i) => (i + 1) % deck.length);
+  // Star-slot interactions
+  const handlePlaceStarOption = (opt: { uid: string; text: string }) => {
+    if (!starData || starResult === 'correct') return;
+    setStarResult('idle');
+    const existingIdx = starOrder.findIndex((s) => s?.uid === opt.uid);
+    if (existingIdx !== -1) {
+      const next = [...starOrder];
+      next[existingIdx] = null;
+      setStarOrder(next);
+      return;
+    }
+    const emptyIdx = starOrder.findIndex((s) => s === null);
+    if (emptyIdx === -1) return;
+    const next = [...starOrder];
+    next[emptyIdx] = opt;
+    setStarOrder(next);
+    if (emptyIdx === starData.starIndex) {
+      setStarPickedAnswer(opt.text);
+    }
   };
 
-  const handlePrev = () => {
-    setIndex((i) => (i - 1 + deck.length) % deck.length);
+  const handleRemoveStarSlot = (slotIdx: number) => {
+    if (starResult === 'correct') return;
+    setStarResult('idle');
+    const next = [...starOrder];
+    next[slotIdx] = null;
+    setStarOrder(next);
   };
 
+  const handleCheckStar = () => {
+    if (!starData) return;
+    const allFilled = starOrder.every((s) => s !== null);
+    if (!allFilled) {
+      setStarResult('wrong');
+      return;
+    }
+    const ok = starOrder.every((s, i) => s && s.text === starData.chunks[i]);
+    setStarResult(ok ? 'correct' : 'wrong');
+    if (ok) {
+      speakJapanese(current.jp);
+    }
+  };
+
+  const handleNext = () => setIndex((i) => (i + 1) % deck.length);
+  const handlePrev = () => setIndex((i) => (i - 1 + deck.length) % deck.length);
   const handleReshuffle = () => {
     setDeck(shuffleArray(exercises));
     setIndex(0);
@@ -233,13 +392,62 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   };
 
   const totalExtraCount = words.reduce(
-    (sum, w) => sum + (w.extraExamples?.filter((e) => e.tokens.length >= 3).length ?? 0),
+    (sum, w) =>
+      sum +
+      (w.extraExamples?.filter((e) => e.tokens.length >= (format === 'star' ? 4 : 3)).length ??
+        0),
     0
   );
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4">
-      {/* Compact top bar */}
+    <div className="max-w-2xl mx-auto space-y-3.5">
+      {/* Format & difficulty bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center p-0.5 bg-slate-200/65 rounded-lg">
+          <button
+            type="button"
+            onClick={() => setFormat('full')}
+            className={`min-h-[32px] px-3 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
+              format === 'full' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            Ghép cả câu
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormat('star')}
+            className={`min-h-[32px] px-3 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+              format === 'star' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Star className="w-3 h-3" />
+            <span>Dạng ★ N2</span>
+          </button>
+        </div>
+
+        <div className="flex items-center p-0.5 bg-slate-200/65 rounded-lg">
+          {DIFFICULTIES.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => handleSelectDifficulty(d.id)}
+              className={`min-h-[32px] px-2.5 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                difficulty === d.id
+                  ? d.id === 'hard'
+                    ? 'bg-rose-600 text-white'
+                    : d.id === 'medium'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'bg-teal-600 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Compact meta + hint toggles */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <div className="flex items-center gap-2 tabular-nums">
           <span className="font-semibold text-slate-900">
@@ -258,30 +466,32 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
             <button
               type="button"
               onClick={() => setIncludeExtras((v) => !v)}
-              className={`min-h-[34px] px-2.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[32px] px-2.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 includeExtras
                   ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
                   : 'bg-white border border-slate-200 text-slate-600'
               }`}
             >
-              Gồm ví dụ phụ (+{totalExtraCount})
+              Ví dụ phụ (+{totalExtraCount})
+            </button>
+          )}
+          {format === 'full' && (
+            <button
+              type="button"
+              onClick={() => setHighlightParticles((v) => !v)}
+              className={`min-h-[32px] px-2.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                highlightParticles
+                  ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              Trợ từ màu
             </button>
           )}
           <button
             type="button"
-            onClick={() => setHighlightParticles((v) => !v)}
-            className={`min-h-[34px] px-2.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              highlightParticles
-                ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
-                : 'bg-white border border-slate-200 text-slate-600'
-            }`}
-          >
-            Trợ từ màu
-          </button>
-          <button
-            type="button"
             onClick={() => setShowTargetWord((v) => !v)}
-            className={`min-h-[34px] px-2.5 rounded-lg font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[32px] px-2.5 rounded-lg font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               showTargetWord
                 ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
                 : 'bg-white border border-slate-200 text-slate-600'
@@ -298,7 +508,11 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <p className="text-xs font-medium text-slate-400">
-              Ghép câu tiếng Nhật tự nhiên theo nghĩa sau
+              {format === 'star'
+                ? 'Sắp xếp 4 mảnh vào ô đúng (để tìm đáp án ở vị trí ★)'
+                : `Ghép câu tiếng Nhật theo nghĩa sau${
+                    distractorCount > 0 ? ` · Có ${distractorCount} thẻ gây nhiễu` : ''
+                  }`}
             </p>
             <h2 className="text-lg sm:text-xl font-semibold text-slate-900 leading-snug">
               {current.vi}
@@ -316,150 +530,298 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
 
           <button
             type="button"
+            disabled={!canListenBeforeCheck}
             onClick={() => speakJapanese(current.jp)}
-            aria-label="Nghe câu mẫu"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Constructed sentence zone */}
-        <div
-          className={`min-h-[84px] rounded-2xl p-3.5 border-2 border-dashed flex flex-wrap items-center gap-2 transition-colors ${
-            checkState === 'correct'
-              ? 'bg-emerald-50/40 border-emerald-300'
-              : checkState === 'wrong'
-              ? 'bg-rose-50/40 border-rose-300'
-              : 'bg-slate-50/80 border-slate-200'
-          }`}
-        >
-          {selected.length === 0 ? (
-            <span className="text-sm text-slate-400 mx-auto">
-              Chạm các thẻ từ và trợ từ bên dưới để ghép câu...
-            </span>
-          ) : (
-            selected.map((tok, idx) => (
-              <button
-                key={tok.uid}
-                type="button"
-                onClick={() => handleRemoveSelected(tok)}
-                className={`min-h-[42px] px-3.5 rounded-xl border font-jp text-base font-medium transition-all cursor-pointer active:scale-95 ${tokenChipStyle(
-                  tok,
-                  true,
-                  idx
-                )}`}
-              >
-                {tok.text}
-              </button>
-            ))
-          )}
-        </div>
-
-        {/* Word bank */}
-        <div className="pt-1">
-          <p className="text-xs font-medium text-slate-400 mb-2">
-            Chọn mảnh ghép ({bank.length} còn lại)
-            {highlightParticles ? ' · Thẻ xanh là trợ từ' : ''}
-          </p>
-          <div className="flex flex-wrap gap-2 min-h-[48px]">
-            {bank.map((tok) => (
-              <button
-                key={tok.uid}
-                type="button"
-                onClick={() => handleSelectBank(tok)}
-                className={`min-h-[44px] px-3.5 rounded-xl border font-jp text-base font-medium transition-all cursor-pointer active:scale-95 ${tokenChipStyle(
-                  tok,
-                  false
-                )}`}
-              >
-                {tok.text}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Action controls */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={handleHint}
-            disabled={checkState === 'correct'}
-            className="min-h-[44px] px-3 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default"
-          >
-            <Lightbulb className="w-4 h-4" />
-            <span>Gợi ý{hintUsed > 0 ? ` (${hintUsed})` : ''}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => speakJapanese(current.jp)}
-            className="min-h-[44px] px-3 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4" />
-            <span>Phát âm</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleClear}
-            disabled={selected.length === 0 || checkState === 'correct'}
-            className="min-h-[44px] px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-default"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Xóa hết</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={checkState === 'correct' ? handleNext : handleCheck}
-            className={`min-h-[44px] px-3 rounded-xl text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              checkState === 'correct'
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-teal-600 hover:bg-teal-700'
+            aria-label={canListenBeforeCheck ? 'Nghe câu mẫu' : 'Khóa nghe ở mức Khó'}
+            title={canListenBeforeCheck ? 'Nghe câu mẫu' : 'Mức Khó: hoàn thành câu để mở audio'}
+            className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+              canListenBeforeCheck
+                ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 cursor-pointer'
+                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }`}
           >
-            {checkState === 'correct' ? (
-              <>
-                <span>Câu tiếp</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
+            {canListenBeforeCheck ? (
+              <Volume2 className="w-5 h-5" />
             ) : (
-              <>
-                <Check className="w-4 h-4" />
-                <span>Kiểm tra</span>
-              </>
+              <Lock className="w-4 h-4" />
             )}
           </button>
         </div>
+
+        {format === 'full' ? (
+          <>
+            {/* Constructed sentence zone */}
+            <div
+              className={`min-h-[84px] rounded-2xl p-3.5 border-2 border-dashed flex flex-wrap items-center gap-2 transition-colors ${
+                checkState === 'correct'
+                  ? 'bg-emerald-50/40 border-emerald-300'
+                  : checkState === 'wrong'
+                  ? 'bg-rose-50/40 border-rose-300'
+                  : 'bg-slate-50/80 border-slate-200'
+              }`}
+            >
+              {selected.length === 0 ? (
+                <span className="text-sm text-slate-400 mx-auto">
+                  Chạm các thẻ bên dưới để ghép câu ({expectedTexts.length} thẻ cần dùng)...
+                </span>
+              ) : (
+                selected.map((tok, idx) => (
+                  <button
+                    key={tok.uid}
+                    type="button"
+                    onClick={() => handleRemoveSelected(tok)}
+                    className={`min-h-[42px] px-3.5 rounded-xl border font-jp text-base font-medium transition-all cursor-pointer active:scale-95 ${tokenChipStyle(
+                      tok,
+                      true,
+                      idx
+                    )}`}
+                  >
+                    {tok.text}
+                  </button>
+                ))
+              )}
+            </div>
+
+            {/* Word bank */}
+            <div className="pt-1">
+              <p className="text-xs font-medium text-slate-400 mb-2 tabular-nums">
+                Đã chọn {selected.length}/{expectedTexts.length} thẻ
+                {distractorCount > 0 ? ` · Khay có ${bank.length} thẻ (gồm bẫy)` : ''}
+                {highlightParticles ? ' · Xanh = trợ từ' : ''}
+              </p>
+              <div className="flex flex-wrap gap-2 min-h-[48px]">
+                {bank.map((tok) => (
+                  <button
+                    key={tok.uid}
+                    type="button"
+                    onClick={() => handleSelectBank(tok)}
+                    className={`min-h-[44px] px-3.5 rounded-xl border font-jp text-base font-medium transition-all cursor-pointer active:scale-95 ${tokenChipStyle(
+                      tok,
+                      false
+                    )}`}
+                  >
+                    {tok.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Action controls */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={handleHint}
+                disabled={checkState === 'correct'}
+                className="min-h-[44px] px-3 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default"
+              >
+                <Lightbulb className="w-4 h-4" />
+                <span>Gợi ý{hintUsed > 0 ? ` (${hintUsed})` : ''}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canListenBeforeCheck}
+                onClick={() => speakJapanese(current.jp)}
+                className={`min-h-[44px] px-3 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                  canListenBeforeCheck
+                    ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 cursor-pointer'
+                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                {canListenBeforeCheck ? <Volume2 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                <span>Phát âm</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClear}
+                disabled={selected.length === 0 || checkState === 'correct'}
+                className="min-h-[44px] px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-default"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Xóa hết</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={checkState === 'correct' ? handleNext : handleCheckFull}
+                className={`min-h-[44px] px-3 rounded-xl text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  checkState === 'correct'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-teal-600 hover:bg-teal-700'
+                }`}
+              >
+                {checkState === 'correct' ? (
+                  <>
+                    <span>Câu tiếp</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Kiểm tra</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </>
+        ) : (
+          /* JLPT N2 ★-slot format */
+          starData && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {starOrder.map((slot, sIdx) => {
+                  const isStar = sIdx === starData.starIndex;
+                  const isOk =
+                    starResult === 'correct' ||
+                    (starResult === 'wrong' && slot?.text === starData.chunks[sIdx]);
+                  return (
+                    <button
+                      key={sIdx}
+                      type="button"
+                      onClick={() => slot && handleRemoveStarSlot(sIdx)}
+                      className={`min-h-[60px] px-2.5 py-2 rounded-2xl border-2 text-center font-jp text-sm font-medium flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                        slot
+                          ? starResult === 'correct'
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                            : starResult === 'wrong'
+                            ? isOk
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                              : 'bg-rose-50 border-rose-400 text-rose-900 animate-soft-shake'
+                            : isStar
+                            ? 'bg-amber-50 border-amber-400 text-amber-950'
+                            : 'bg-white border-teal-400 text-slate-900'
+                          : isStar
+                          ? 'bg-amber-50/60 border-dashed border-amber-400 text-amber-600'
+                          : 'bg-slate-50 border-dashed border-slate-300 text-slate-400'
+                      }`}
+                    >
+                      <span className="text-[10px] font-sans font-semibold opacity-80">
+                        {isStar ? '★' : sIdx + 1}
+                      </span>
+                      <span className="leading-snug break-all">
+                        {slot ? slot.text : isStar ? '★' : '___'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-400">
+                  Chạm 4 mảnh theo đúng thứ tự từ trái sang phải
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {starData.options.map((opt, oi) => {
+                    const placedIdx = starOrder.findIndex((s) => s?.uid === opt.uid);
+                    return (
+                      <button
+                        key={opt.uid}
+                        type="button"
+                        onClick={() => handlePlaceStarOption(opt)}
+                        className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left font-jp text-sm sm:text-base font-medium flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                          placedIdx !== -1
+                            ? 'bg-slate-100 border-slate-200 text-slate-400'
+                            : 'bg-white border-slate-200 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40'
+                        }`}
+                      >
+                        <span>
+                          <span className="text-xs font-sans font-semibold text-slate-400 mr-2">
+                            {oi + 1}.
+                          </span>
+                          {opt.text}
+                        </span>
+                        {placedIdx !== -1 && (
+                          <span className="text-[11px] font-sans font-semibold text-teal-600">
+                            {placedIdx === starData.starIndex ? '★' : `#${placedIdx + 1}`}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  disabled={starResult === 'correct'}
+                  className="min-h-[44px] px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Xếp lại</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canListenBeforeCheck}
+                  onClick={() => speakJapanese(current.jp)}
+                  className={`min-h-[44px] px-3 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 ${
+                    canListenBeforeCheck
+                      ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 cursor-pointer'
+                      : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  {canListenBeforeCheck ? <Volume2 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                  <span>Nghe</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={starResult === 'correct' ? handleNext : handleCheckStar}
+                  className={`min-h-[44px] px-3 rounded-xl text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
+                    starResult === 'correct'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-teal-600 hover:bg-teal-700'
+                  }`}
+                >
+                  {starResult === 'correct' ? (
+                    <>
+                      <span>Câu tiếp</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Kiểm tra</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )
+        )}
       </div>
 
       {/* Feedback panel */}
-      {checkState !== 'idle' && (
+      {((format === 'full' && checkState !== 'idle') ||
+        (format === 'star' && starResult !== 'idle')) && (
         <div
           className={`rounded-2xl p-4 border animate-gentle-in flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            checkState === 'correct'
+            (format === 'full' ? checkState : starResult) === 'correct'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
           <div className="space-y-1 min-w-0">
             <p className="text-sm font-semibold">
-              {checkState === 'correct'
-                ? 'Ghép câu chính xác!'
+              {(format === 'full' ? checkState : starResult) === 'correct'
+                ? 'Chính xác!'
+                : format === 'star'
+                ? 'Thứ tự hoặc ô ★ chưa đúng — thử đổi lại nhé.'
                 : selected.length !== expectedTexts.length
-                ? 'Bạn chưa ghép đủ hết các thẻ trong câu.'
-                : 'Thứ tự chưa chính xác — các thẻ màu đỏ cần đổi vị trí.'}
+                ? `Câu này cần đúng ${expectedTexts.length} thẻ (bạn đang đặt ${selected.length} thẻ).`
+                : 'Chưa đúng — các thẻ màu đỏ cần đổi vị trí hoặc bỏ thẻ bẫy.'}
             </p>
-            {checkState === 'correct' ? (
-              <p className="font-jp text-sm text-emerald-800">{current.jp}</p>
-            ) : (
-              <p className="text-xs text-rose-700">
-                Mẹo: Nhấn &quot;Gợi ý&quot; để đặt đúng thẻ kế tiếp.
-              </p>
+            {(format === 'full' ? checkState : starResult) === 'correct' && (
+              <>
+                <p className="font-jp text-sm text-emerald-800">{current.jp}</p>
+                <p className="text-xs text-emerald-700">
+                  Từ trọng tâm: {current.kanji} ({current.hira})
+                </p>
+              </>
             )}
           </div>
-          {checkState === 'wrong' && (
+          {(format === 'full' ? checkState : starResult) === 'wrong' && (
             <button
               type="button"
               onClick={handleClear}
@@ -485,7 +847,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
         <button
           type="button"
           onClick={handleReshuffle}
-          className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Shuffle className="w-3.5 h-3.5" />
           <span>Trộn câu</span>

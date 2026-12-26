@@ -12,6 +12,7 @@ import { MatchMode } from './components/modes/MatchMode';
 import { SentenceBuilderMode } from './components/modes/SentenceBuilderMode';
 import { ClozeMode } from './components/modes/ClozeMode';
 import { SpeedRunMode } from './components/modes/SpeedRunMode';
+import { ListeningSpeakingMode } from './components/modes/ListeningSpeakingMode';
 import { MemoryMatchMode } from './components/modes/MemoryMatchMode';
 import { ListMode } from './components/modes/ListMode';
 
@@ -49,7 +50,7 @@ function loadVocab(): VocabItem[] {
 export default function App() {
   const [vocabList, setVocabList] = useState<VocabItem[]>(loadVocab);
   const [activeMode, setActiveMode] = useState<StudyMode>('flashcard');
-  const [quizTab, setQuizTab] = useState<'mcq' | 'speedrun'>('mcq');
+  const [quizTab, setQuizTab] = useState<'mcq' | 'listen-speak' | 'speedrun'>('mcq');
   const [sentenceTab, setSentenceTab] = useState<'build' | 'cloze'>('build');
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -338,20 +339,34 @@ export default function App() {
 
           {activeMode === 'quiz' && (
             <div className="space-y-4">
-              <div className="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl">
+              <div className="max-w-md mx-auto grid grid-cols-3 gap-1 p-1 bg-slate-200/70 rounded-xl">
                 <button
                   type="button"
                   onClick={() => {
                     stopSpeaking();
                     setQuizTab('mcq');
                   }}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     quizTab === 'mcq'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Trắc nghiệm (5 chiều)
+                  Trắc nghiệm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setQuizTab('listen-speak');
+                  }}
+                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    quizTab === 'listen-speak'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Nghe & Nói
                 </button>
                 <button
                   type="button"
@@ -359,7 +374,7 @@ export default function App() {
                     stopSpeaking();
                     setQuizTab('speedrun');
                   }}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     quizTab === 'speedrun'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -375,6 +390,12 @@ export default function App() {
                   allWords={vocabList}
                   hardSet={hardSet}
                   onToggleHard={toggleHard}
+                  onResetFilters={handleResetFilters}
+                />
+              ) : quizTab === 'listen-speak' ? (
+                <ListeningSpeakingMode
+                  words={filteredWords}
+                  allWords={vocabList}
                   onResetFilters={handleResetFilters}
                 />
               ) : (

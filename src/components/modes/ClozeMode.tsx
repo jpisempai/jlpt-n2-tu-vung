@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   Check,
@@ -8,10 +8,13 @@ import {
   Flame,
   Trophy,
   Star,
+  Lightbulb,
+  Keyboard,
 } from 'lucide-react';
 import { VocabItem } from '../../types';
 import { shuffleArray } from '../../data/vocabData';
 import { speakJapanese } from '../../utils/tts';
+import { checkWordAnswer, maskSentence } from '../../utils/japaneseMatch';
 import { EmptyState } from '../EmptyState';
 
 interface ClozeModeProps {
@@ -21,6 +24,8 @@ interface ClozeModeProps {
   onToggleHard: (id: string) => void;
   onResetFilters: () => void;
 }
+
+type InputStyle = 'mcq' | 'type';
 
 interface ClozeExercise {
   uid: string;
@@ -44,102 +49,6 @@ const SESSION_SIZES: { value: number; label: string }[] = [
   { value: 30, label: '30' },
   { value: 0, label: 'Tất cả' },
 ];
-
-const KANJI_RE = /[\u4e00-\u9faf\u3005]/;
-const HIRA_TAIL_RE = /^[\u3040-\u309f]{0,3}/;
-
-function maskSentence(
-  sentence: string,
-  kanjiRaw: string,
-  hiraRaw: string
-): { before: string; blankText: string; after: string } | null {
-  if (!sentence) return null;
-
-  const clean = (s: string) =>
-    s
-      .replace(/[（(][^）)]*[）)]/g, '')
-      .replace(/[〜～]/g, '')
-      .trim();
-
-  const kanjiForms = kanjiRaw
-    .split(/[／/・,、]/)
-    .map(clean)
-    .filter(Boolean);
-  const hiraForms = hiraRaw
-    .split(/[／/・,、]/)
-    .map(clean)
-    .filter(Boolean);
-
-  const exactCandidates: string[] = [];
-  const stemCandidates: string[] = [];
-
-  for (const form of kanjiForms) {
-    exactCandidates.push(form);
-    if (form.endsWith('する') && form.length > 2) {
-      exactCandidates.push(form.slice(0, -2));
-    }
-    if (/[なにのと]$/.test(form) && form.length > 2) {
-      exactCandidates.push(form.slice(0, -1));
-    }
-    if (/[うくぐすつぬぶむるい]$/.test(form) && form.length >= 2) {
-      const stem = form.slice(0, -1);
-      if (KANJI_RE.test(stem) || stem.length >= 2) {
-        stemCandidates.push(stem);
-      }
-    }
-    if (/[いくぐすつぬぶむる]$/.test(form) && form.length >= 3) {
-      const stem2 = form.slice(0, -2);
-      if (KANJI_RE.test(stem2)) {
-        stemCandidates.push(stem2);
-      }
-    }
-  }
-
-  for (const form of hiraForms) {
-    if (form.length >= 2) {
-      exactCandidates.push(form);
-    }
-    if (form.endsWith('する') && form.length > 3) {
-      exactCandidates.push(form.slice(0, -2));
-    }
-    if (/[うくぐすつぬぶむるい]$/.test(form) && form.length >= 3) {
-      stemCandidates.push(form.slice(0, -1));
-    }
-  }
-
-  // Exact candidates longest-first for clean precision
-  const uniqueExact = Array.from(new Set(exactCandidates)).sort((a, b) => b.length - a.length);
-  for (const cand of uniqueExact) {
-    if (!KANJI_RE.test(cand) && cand.length < 2) continue;
-    const idx = sentence.indexOf(cand);
-    if (idx !== -1) {
-      return {
-        before: sentence.slice(0, idx),
-        blankText: cand,
-        after: sentence.slice(idx + cand.length),
-      };
-    }
-  }
-
-  // Stem candidates with up to 3 trailing kana inflections
-  const uniqueStems = Array.from(new Set(stemCandidates)).sort((a, b) => b.length - a.length);
-  for (const stem of uniqueStems) {
-    const idx = sentence.indexOf(stem);
-    if (idx !== -1) {
-      const rest = sentence.slice(idx + stem.length);
-      const tailMatch = rest.match(HIRA_TAIL_RE);
-      const extraLen = tailMatch ? tailMatch[0].length : 0;
-      const blankText = sentence.slice(idx, idx + stem.length + extraLen);
-      return {
-        before: sentence.slice(0, idx),
-        blankText,
-        after: sentence.slice(idx + blankText.length),
-      };
-    }
-  }
-
-  return null;
-}
 
 function buildClozeQuestions(
   exercises: ClozeExercise[],
@@ -192,18 +101,24 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   onToggleHard,
   onResetFilters,
 }) => {
+  const [inputStyle, setInputStyle] = useState<InputStyle>('mcq');
   const [includeExtras, setIncludeExtras] = useState(true);
   const [sessionSize, setSessionSize] = useState<number>(20);
   const [showOptionHira, setShowOptionHira] = useState(false);
   const [questions, setQuestions] = useState<ClozeQuestion[]>([]);
   const [qIndex, setQIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [typedValue, setTypedValue] = useState('');
+  const [typedStatus, setTypedStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [hintLevel, setHintLevel] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [wrongExercises, setWrongExercises] = useState<ClozeExercise[]>([]);
   const [isFinished, setIsFinished] = useState(false);
   const [reviewingWrong, setReviewingWrong] = useState(false);
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const allExercises = useMemo<ClozeExercise[]>(() => {
     const out: ClozeExercise[] = [];
@@ -250,6 +165,13 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
     [words, includeExtras]
   );
 
+  const resetQuestionInputs = () => {
+    setSelectedId(null);
+    setTypedValue('');
+    setTypedStatus('idle');
+    setHintLevel(0);
+  };
+
   const startSession = (
     source: ClozeExercise[],
     isWrongReview = false,
@@ -260,7 +182,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
     const built = buildClozeQuestions(source, distractorPool, limit);
     setQuestions(built);
     setQIndex(0);
-    setSelectedId(null);
+    resetQuestionInputs();
     setScore(0);
     setStreak(0);
     setBestStreak(0);
@@ -275,7 +197,13 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
     } else {
       setQuestions([]);
     }
-  }, [wordsSig, sessionSize]);
+  }, [wordsSig, sessionSize, inputStyle]);
+
+  useEffect(() => {
+    if (inputStyle === 'type' && typedStatus === 'idle' && !isFinished) {
+      inputRef.current?.focus();
+    }
+  }, [qIndex, inputStyle, typedStatus, isFinished]);
 
   if (allExercises.length === 0) {
     return (
@@ -288,13 +216,14 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   }
 
   const currentQ = questions[qIndex];
-  const isAnswered = selectedId !== null;
-  const isCorrect = currentQ && selectedId === currentQ.exercise.target.id;
+  const isAnswered = inputStyle === 'mcq' ? selectedId !== null : typedStatus !== 'idle';
+  const isCorrect =
+    inputStyle === 'mcq'
+      ? currentQ && selectedId === currentQ.exercise.target.id
+      : typedStatus === 'correct';
 
-  const handleSelectOption = (option: VocabItem) => {
-    if (isAnswered || !currentQ) return;
-    setSelectedId(option.id);
-    if (option.id === currentQ.exercise.target.id) {
+  const recordOutcome = (ok: boolean, exercise: ClozeExercise) => {
+    if (ok) {
       setScore((s) => s + 1);
       setStreak((prev) => {
         const next = prev + 1;
@@ -304,10 +233,35 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
     } else {
       setStreak(0);
       setWrongExercises((prev) =>
-        prev.some((e) => e.uid === currentQ.exercise.uid) ? prev : [...prev, currentQ.exercise]
+        prev.some((e) => e.uid === exercise.uid) ? prev : [...prev, exercise]
       );
     }
-    speakJapanese(currentQ.exercise.jp);
+    speakJapanese(exercise.jp);
+  };
+
+  const handleSelectOption = (option: VocabItem) => {
+    if (isAnswered || !currentQ) return;
+    setSelectedId(option.id);
+    recordOutcome(option.id === currentQ.exercise.target.id, currentQ.exercise);
+  };
+
+  const handleSubmitTyped = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!currentQ || typedStatus !== 'idle') return;
+    if (!typedValue.trim()) return;
+    const res = checkWordAnswer(
+      typedValue,
+      currentQ.exercise.target,
+      currentQ.exercise.blankText
+    );
+    setTypedStatus(res.isCorrect ? 'correct' : 'wrong');
+    recordOutcome(res.isCorrect, currentQ.exercise);
+  };
+
+  const handleRevealGiveUp = () => {
+    if (!currentQ || typedStatus !== 'idle') return;
+    setTypedStatus('wrong');
+    recordOutcome(false, currentQ.exercise);
   };
 
   const handleNext = () => {
@@ -315,7 +269,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
       setIsFinished(true);
     } else {
       setQIndex((i) => i + 1);
-      setSelectedId(null);
+      resetQuestionInputs();
     }
   };
 
@@ -403,9 +357,47 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   if (!currentQ) return null;
   const { exercise } = currentQ;
   const progressPct = ((qIndex + (isAnswered ? 1 : 0)) / questions.length) * 100;
+  const hiraHint = exercise.target.hira || exercise.target.kanji;
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
+      {/* Answer style switcher (Chọn đáp án vs Tự gõ Kanji/Hira) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center p-0.5 bg-slate-200/65 rounded-lg">
+          <button
+            type="button"
+            onClick={() => setInputStyle('mcq')}
+            className={`min-h-[32px] px-3 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
+              inputStyle === 'mcq' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            Chọn 4 đáp án
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputStyle('type')}
+            className={`min-h-[32px] px-3 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+              inputStyle === 'type' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <Keyboard className="w-3.5 h-3.5" />
+            <span>Tự gõ (Kanji/Hira)</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIncludeExtras((v) => !v)}
+          className={`min-h-[32px] px-2.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            includeExtras
+              ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
+              : 'bg-white border border-slate-200 text-slate-600'
+          }`}
+        >
+          Ví dụ phụ
+        </button>
+      </div>
+
       {/* Compact stats & settings row */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <div className="flex items-center gap-2.5 tabular-nums">
@@ -441,29 +433,19 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setIncludeExtras((v) => !v)}
-            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              includeExtras
-                ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
-                : 'bg-white border border-slate-200 text-slate-600'
-            }`}
-          >
-            Ví dụ phụ
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowOptionHira((v) => !v)}
-            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              showOptionHira
-                ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
-                : 'bg-white border border-slate-200 text-slate-600'
-            }`}
-          >
-            Kèm Hira
-          </button>
+          {inputStyle === 'mcq' && (
+            <button
+              type="button"
+              onClick={() => setShowOptionHira((v) => !v)}
+              className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                showOptionHira
+                  ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              Kèm Hira
+            </button>
+          )}
         </div>
       </div>
 
@@ -479,7 +461,9 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-slate-400">
             {reviewingWrong ? 'Ôn câu sai · ' : ''}
-            Chọn từ phù hợp điền vào chỗ trống
+            {inputStyle === 'type'
+              ? 'Gõ từ còn thiếu (chấp nhận cả Kanji & Hiragana)'
+              : 'Chọn từ phù hợp điền vào chỗ trống'}
             {exercise.isExtra ? ' · Ví dụ phụ' : ''}
           </span>
           <button
@@ -518,6 +502,13 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
           {exercise.after}
         </p>
 
+        {hintLevel > 0 && !isAnswered && inputStyle === 'type' && (
+          <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 font-jp">
+            Gợi ý: {hiraHint.slice(0, hintLevel)}
+            {'〇'.repeat(Math.max(0, hiraHint.length - hintLevel))} ({hiraHint.length} ký tự)
+          </p>
+        )}
+
         <div className="pt-3 border-t border-slate-100 flex items-start justify-between gap-3">
           <p className="text-sm text-slate-600 leading-relaxed">{exercise.vi}</p>
           {isAnswered && (
@@ -533,50 +524,94 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
         </div>
       </div>
 
-      {/* Options */}
-      <div className="grid grid-cols-2 gap-2.5">
-        {currentQ.options.map((opt) => {
-          const isThisCorrect = opt.id === exercise.target.id;
-          const isThisSelected = opt.id === selectedId;
+      {/* Options OR Typing Input */}
+      {inputStyle === 'mcq' ? (
+        <div className="grid grid-cols-2 gap-2.5">
+          {currentQ.options.map((opt) => {
+            const isThisCorrect = opt.id === exercise.target.id;
+            const isThisSelected = opt.id === selectedId;
 
-          let btnStyle =
-            'bg-white border-slate-200/90 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40';
-          if (isAnswered) {
-            if (isThisCorrect) {
-              btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-900';
-            } else if (isThisSelected) {
-              btnStyle = 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake';
-            } else {
-              btnStyle = 'bg-slate-50 border-slate-200/60 text-slate-400';
+            let btnStyle =
+              'bg-white border-slate-200/90 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40';
+            if (isAnswered) {
+              if (isThisCorrect) {
+                btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+              } else if (isThisSelected) {
+                btnStyle = 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake';
+              } else {
+                btnStyle = 'bg-slate-50 border-slate-200/60 text-slate-400';
+              }
             }
-          }
 
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              disabled={isAnswered}
-              onClick={() => handleSelectOption(opt)}
-              className={`min-h-[60px] px-3.5 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
-            >
-              <div className="min-w-0">
-                <p className="font-jp text-lg font-medium leading-snug truncate">
-                  {opt.kanji}
-                </p>
-                {(showOptionHira || isAnswered) && (
-                  <p className="font-jp text-xs text-slate-500 truncate">{opt.hira}</p>
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={isAnswered}
+                onClick={() => handleSelectOption(opt)}
+                className={`min-h-[60px] px-3.5 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
+              >
+                <div className="min-w-0">
+                  <p className="font-jp text-lg font-medium leading-snug truncate">
+                    {opt.kanji}
+                  </p>
+                  {(showOptionHira || isAnswered) && (
+                    <p className="font-jp text-xs text-slate-500 truncate">{opt.hira}</p>
+                  )}
+                </div>
+                {isAnswered && isThisCorrect && (
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                 )}
-              </div>
-              {isAnswered && isThisCorrect && (
-                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-              )}
-              {isAnswered && isThisSelected && !isThisCorrect && (
-                <X className="w-4 h-4 text-rose-600 shrink-0" />
-              )}
-            </button>
-          );
-        })}
-      </div>
+                {isAnswered && isThisSelected && !isThisCorrect && (
+                  <X className="w-4 h-4 text-rose-600 shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <form onSubmit={handleSubmitTyped} className="space-y-2.5">
+          <input
+            ref={inputRef}
+            type="text"
+            value={typedValue}
+            disabled={isAnswered}
+            onChange={(e) => setTypedValue(e.target.value)}
+            placeholder="Nhập Kanji hoặc Hiragana..."
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="w-full h-13 px-4 rounded-2xl bg-white border border-slate-300 font-jp text-lg text-slate-900 placeholder:font-sans placeholder:text-sm placeholder:text-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 disabled:bg-slate-50"
+          />
+          {!isAnswered && (
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setHintLevel((h) => Math.min(hiraHint.length, h + 1))}
+                className="min-h-[44px] px-3 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Lightbulb className="w-4 h-4" />
+                <span>Gợi ý</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRevealGiveUp}
+                className="min-h-[44px] px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs sm:text-sm font-medium cursor-pointer"
+              >
+                Xem đáp án
+              </button>
+              <button
+                type="submit"
+                disabled={!typedValue.trim()}
+                className="min-h-[44px] px-3 rounded-xl bg-teal-600 text-white hover:bg-teal-700 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+              >
+                <Check className="w-4 h-4" />
+                <span>Kiểm tra</span>
+              </button>
+            </div>
+          )}
+        </form>
+      )}
 
       {/* Feedback */}
       {isAnswered && (
