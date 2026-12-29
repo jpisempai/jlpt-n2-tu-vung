@@ -45,6 +45,15 @@ import { ListMode } from './components/modes/ListMode';
 
 const PROGRESS_STORAGE_KEY = 'jlpt-n2-progress-v1';
 const CUSTOM_VOCAB_STORAGE_KEY = 'jlpt-n2-vocab-v2';
+const THEME_STORAGE_KEY = 'jlpt-n2-theme-v1';
+
+function loadThemeIsDark(): boolean {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+  } catch {
+    return false;
+  }
+}
 
 function loadProgress(): { hardIds: string[]; masteredIds: string[] } {
   try {
@@ -100,6 +109,7 @@ export default function App() {
   const [dailyStats, setDailyStats] = useState<DailyStats>(() => loadDailyStats());
   const [errorBook, setErrorBook] = useState<ErrorBookState>(() => loadErrorBook());
   const [isErrorBookOpen, setIsErrorBookOpen] = useState(false);
+  const [isDark, setIsDark] = useState<boolean>(loadThemeIsDark);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
 
@@ -138,6 +148,15 @@ export default function App() {
   useEffect(() => {
     saveErrorBook(errorBook);
   }, [errorBook]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isDark]);
 
   const hardSet = useMemo(() => new Set(hardIds), [hardIds]);
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
@@ -585,6 +604,8 @@ export default function App() {
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
         backupMessage={backupMessage}
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((d) => !d)}
       />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2.5 pb-24">

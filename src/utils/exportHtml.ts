@@ -14,6 +14,13 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      if (localStorage.getItem('jlpt-n2-theme-v1') === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (e) {}
+  </script>
   <style>
     body { font-family: 'Inter', 'Noto Sans JP', system-ui, sans-serif; background: #F6FAFB; color: #1E293B; }
     .font-jp { font-family: 'Noto Sans JP', 'Inter', sans-serif; }
@@ -23,14 +30,54 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     .rotate-y-180 { transform: rotateY(180deg); }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
+    html.dark { color-scheme: dark; }
+    html.dark body { background: #0B1120; color: #E2E8F0; }
+    html.dark .bg-white { background-color: #111827 !important; }
+    html.dark .bg-white\\/95 { background-color: rgba(17, 24, 39, 0.95) !important; }
+    html.dark .bg-slate-50 { background-color: #172033 !important; }
+    html.dark .bg-slate-100 { background-color: #1E293B !important; }
+    html.dark .bg-slate-200, html.dark .bg-slate-200\\/60, html.dark .bg-slate-200\\/70 { background-color: #273449 !important; }
+    html.dark .bg-slate-900 { background-color: #334155 !important; }
+    html.dark .bg-slate-900\\/45 { background-color: rgba(2, 6, 23, 0.72) !important; }
+    html.dark .bg-teal-50 { background-color: rgba(20, 184, 166, 0.14) !important; }
+    html.dark .bg-sky-50 { background-color: rgba(56, 189, 248, 0.14) !important; }
+    html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14) !important; }
+    html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.22) !important; }
+    html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; }
+    html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14) !important; }
+    html.dark .border-slate-100 { border-color: #1E293B !important; }
+    html.dark .border-slate-200, html.dark .border-slate-200\\/80 { border-color: #263348 !important; }
+    html.dark .border-slate-300 { border-color: #334155 !important; }
+    html.dark .divide-slate-100 > :not(:last-child) { border-color: #1E293B !important; }
+    html.dark .border-teal-200, html.dark .border-teal-300 { border-color: rgba(45, 212, 191, 0.35) !important; }
+    html.dark .border-sky-200 { border-color: rgba(56, 189, 248, 0.32) !important; }
+    html.dark .border-emerald-200, html.dark .border-emerald-300 { border-color: rgba(52, 211, 153, 0.35) !important; }
+    html.dark .border-amber-200 { border-color: rgba(251, 191, 36, 0.32) !important; }
+    html.dark .border-rose-200, html.dark .border-rose-300 { border-color: rgba(251, 113, 133, 0.35) !important; }
+    html.dark .text-slate-900 { color: #F1F5F9 !important; }
+    html.dark .text-slate-800 { color: #E2E8F0 !important; }
+    html.dark .text-slate-700 { color: #CBD5E1 !important; }
+    html.dark .text-slate-600 { color: #94A3B8 !important; }
+    html.dark .text-slate-500 { color: #8B9BB4 !important; }
+    html.dark .text-slate-400 { color: #64748B !important; }
+    html.dark .text-slate-300 { color: #475569 !important; }
+    html.dark .text-teal-600, html.dark .text-teal-700 { color: #5EEAD4 !important; }
+    html.dark .text-teal-800, html.dark .text-teal-900 { color: #99F6E4 !important; }
+    html.dark .text-sky-700, html.dark .text-sky-800 { color: #7DD3FC !important; }
+    html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #6EE7B7 !important; }
+    html.dark .text-amber-500, html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900 { color: #FCD34D !important; }
+    html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-rose-800 { color: #FDA4AF !important; }
+    html.dark input, html.dark select, html.dark textarea { color-scheme: dark; }
+    html.dark select option { background-color: #111827; color: #E2E8F0; }
   </style>
 </head>
 <body class="min-h-screen pb-24">
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between gap-3">
+    <div class="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between gap-2">
       <button id="brandBtn" class="font-bold text-slate-900 whitespace-nowrap">N2 Từ Vựng</button>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <span id="headerStat" class="text-xs text-slate-500 tabular-nums whitespace-nowrap"></span>
+        <button id="themeToggleBtn" type="button" aria-label="Đổi giao diện sáng tối" class="min-h-[36px] min-w-[36px] rounded-lg bg-slate-100 text-slate-700 text-sm flex items-center justify-center">☾</button>
         <button id="toggleFilterBtn" class="min-h-[36px] px-3 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap">Lọc</button>
       </div>
     </div>
@@ -843,6 +890,18 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
 
     document.getElementById('toggleFilterBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
     document.getElementById('brandBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
+    const themeBtn = document.getElementById('themeToggleBtn');
+    const syncThemeBtn = () => {
+      const dark = document.documentElement.classList.contains('dark');
+      themeBtn.textContent = dark ? '☀' : '☾';
+      themeBtn.title = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+    };
+    syncThemeBtn();
+    themeBtn.onclick = () => {
+      const nextDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('jlpt-n2-theme-v1', nextDark ? 'dark' : 'light'); } catch (e) {}
+      syncThemeBtn();
+    };
     document.getElementById('searchInput').oninput = (e) => { state.query = e.target.value; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
     document.getElementById('chapterSelect').onchange = (e) => { state.chapter = e.target.value === 'all' ? 'all' : Number(e.target.value); if (!state.multiLesson) state.lesson = 'all'; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
     const backupFileEl = document.getElementById('backupFile');

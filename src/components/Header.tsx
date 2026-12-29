@@ -10,6 +10,8 @@ import {
   FolderOpen,
   Layers,
   Check,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { FilterStatus } from '../types';
 
@@ -62,6 +64,8 @@ interface HeaderProps {
   onExportBackup: () => void;
   onImportBackup: (file: File) => void;
   backupMessage: { type: 'ok' | 'error'; text: string } | null;
+  isDark: boolean;
+  onToggleTheme: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -99,6 +103,8 @@ export const Header: React.FC<HeaderProps> = ({
   onExportBackup,
   onImportBackup,
   backupMessage,
+  isDark,
+  onToggleTheme,
 }) => {
   const backupInputRef = React.useRef<HTMLInputElement>(null);
   const goalOptions = [10, 20, 30, 50];
@@ -137,11 +143,29 @@ export const Header: React.FC<HeaderProps> = ({
           N2 Từ Vựng
         </button>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap hidden sm:inline">
             {masteredCount}/{totalCount} đã thuộc
             {hasActiveFilters ? ` · ${filteredCount} lọc` : ''}
           </span>
+          <span className="text-[11px] font-medium text-slate-500 tabular-nums whitespace-nowrap sm:hidden">
+            {masteredCount}/{totalCount}
+            {hasActiveFilters ? ` · ${filteredCount}` : ''}
+          </span>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            title={isDark ? 'Giao diện sáng' : 'Giao diện tối'}
+            className="min-h-[38px] min-w-[38px] md:min-h-[40px] md:min-w-[40px] rounded-lg bg-slate-100/90 text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 text-amber-500 shrink-0" />
+            ) : (
+              <Moon className="w-4 h-4 shrink-0" />
+            )}
+          </button>
 
           <button
             type="button"

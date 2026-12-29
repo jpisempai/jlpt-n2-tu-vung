@@ -93,3 +93,183 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* =====================================================================
+ * Dark Mode Theme (toggled via <html class="dark">)
+ * Refined nocturnal slate palette covering every utility used in the app
+ * ===================================================================== */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body,
+html.dark .bg-\[\#F6FAFB\] {
+  background-color: #0B1120;
+  color: #E2E8F0;
+}
+
+/* Core surfaces */
+html.dark .bg-white { background-color: #111827; }
+html.dark .bg-white\/92 { background-color: rgba(17, 24, 39, 0.92); }
+html.dark .bg-white\/95 { background-color: rgba(17, 24, 39, 0.95); }
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80 { background-color: #172033; }
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90 { background-color: #1E293B; }
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/60,
+html.dark .bg-slate-200\/65,
+html.dark .bg-slate-200\/70,
+html.dark .bg-slate-200\/80 { background-color: #273449; }
+
+/* Dark primary action buttons & modal backdrops */
+html.dark .bg-slate-900 { background-color: #334155; }
+html.dark .bg-slate-800 { background-color: #475569; }
+html.dark .bg-slate-900\/40,
+html.dark .bg-slate-900\/45 { background-color: rgba(2, 6, 23, 0.72); }
+
+/* Semantic tinted surfaces */
+html.dark .bg-teal-50,
+html.dark .bg-teal-50\/40,
+html.dark .bg-teal-50\/55,
+html.dark .bg-teal-50\/70,
+html.dark .bg-teal-50\/90 { background-color: rgba(20, 184, 166, 0.14); }
+html.dark .bg-teal-100\/70,
+html.dark .bg-teal-100\/80 { background-color: rgba(20, 184, 166, 0.22); }
+
+html.dark .bg-sky-50 { background-color: rgba(56, 189, 248, 0.14); }
+html.dark .bg-sky-100,
+html.dark .bg-sky-100\/70,
+html.dark .bg-sky-100\/80 { background-color: rgba(56, 189, 248, 0.22); }
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80 { background-color: rgba(16, 185, 129, 0.14); }
+html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.22); }
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/75 { background-color: rgba(245, 158, 11, 0.14); }
+html.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.22); }
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/40,
+html.dark .bg-rose-50\/80 { background-color: rgba(244, 63, 94, 0.14); }
+html.dark .bg-rose-100,
+html.dark .bg-rose-100\/60 { background-color: rgba(244, 63, 94, 0.22); }
+
+/* Hover & focus surfaces so nothing flashes white */
+html.dark .hover\:bg-slate-50:hover { background-color: #172033; }
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/80:hover { background-color: #1E293B; }
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-slate-200\/60:hover,
+html.dark .hover\:bg-slate-200\/70:hover,
+html.dark .hover\:bg-slate-200\/80:hover { background-color: #334155; }
+html.dark .hover\:bg-slate-800:hover { background-color: #475569; }
+html.dark .hover\:bg-teal-50:hover,
+html.dark .hover\:bg-teal-100\/70:hover { background-color: rgba(20, 184, 166, 0.22); }
+html.dark .hover\:bg-sky-50:hover,
+html.dark .hover\:bg-sky-100:hover,
+html.dark .hover\:bg-sky-100\/70:hover { background-color: rgba(56, 189, 248, 0.22); }
+html.dark .hover\:bg-emerald-50:hover,
+html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.22); }
+html.dark .hover\:bg-amber-50:hover,
+html.dark .hover\:bg-amber-100:hover { background-color: rgba(245, 158, 11, 0.22); }
+html.dark .hover\:bg-rose-50:hover,
+html.dark .hover\:bg-rose-100:hover { background-color: rgba(244, 63, 94, 0.22); }
+html.dark .focus\:bg-white:focus { background-color: #172033; }
+
+/* Borders & dividers */
+html.dark .border-slate-100 { border-color: #1E293B; }
+html.dark .border-slate-200,
+html.dark .border-slate-200\/60,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/85,
+html.dark .border-slate-200\/90 { border-color: #263348; }
+html.dark .border-slate-300 { border-color: #334155; }
+html.dark .divide-slate-100 > :not(:last-child) { border-color: #1E293B; }
+
+html.dark .border-teal-100,
+html.dark .border-teal-200,
+html.dark .border-teal-200\/80 { border-color: rgba(45, 212, 191, 0.28); }
+html.dark .border-teal-300,
+html.dark .border-teal-400 { border-color: rgba(45, 212, 191, 0.5); }
+
+html.dark .border-sky-200,
+html.dark .border-sky-200\/70,
+html.dark .border-sky-200\/80,
+html.dark .border-sky-200\/90 { border-color: rgba(56, 189, 248, 0.3); }
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/80,
+html.dark .border-emerald-300 { border-color: rgba(52, 211, 153, 0.35); }
+
+html.dark .border-amber-200,
+html.dark .border-amber-200\/80 { border-color: rgba(251, 191, 36, 0.32); }
+
+html.dark .border-rose-200,
+html.dark .border-rose-200\/80,
+html.dark .border-rose-300 { border-color: rgba(251, 113, 133, 0.35); }
+
+/* Text hierarchy */
+html.dark .text-slate-900 { color: #F1F5F9; }
+html.dark .text-slate-800 { color: #E2E8F0; }
+html.dark .text-slate-700 { color: #CBD5E1; }
+html.dark .text-slate-600 { color: #94A3B8; }
+html.dark .text-slate-500 { color: #8B9BB4; }
+html.dark .text-slate-400 { color: #64748B; }
+html.dark .text-slate-300 { color: #475569; }
+html.dark .hover\:text-slate-900:hover { color: #F1F5F9; }
+html.dark .hover\:text-slate-800:hover { color: #E2E8F0; }
+html.dark .hover\:text-slate-700:hover { color: #CBD5E1; }
+html.dark .placeholder\:text-slate-400::placeholder { color: #64748B; }
+
+/* Semantic text */
+html.dark .text-teal-600,
+html.dark .text-teal-700 { color: #5EEAD4; }
+html.dark .text-teal-800,
+html.dark .text-teal-900 { color: #99F6E4; }
+
+html.dark .text-sky-600,
+html.dark .text-sky-700 { color: #7DD3FC; }
+html.dark .text-sky-800 { color: #BAE6FD; }
+
+html.dark .text-emerald-500,
+html.dark .text-emerald-600,
+html.dark .text-emerald-700 { color: #6EE7B7; }
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 { color: #A7F3D0; }
+
+html.dark .text-amber-500,
+html.dark .text-amber-600,
+html.dark .text-amber-700 { color: #FCD34D; }
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-950,
+html.dark .text-amber-950\/85 { color: #FDE68A; }
+
+html.dark .text-rose-600,
+html.dark .text-rose-700 { color: #FDA4AF; }
+html.dark .text-rose-800,
+html.dark .text-rose-900 { color: #FECDD3; }
+
+/* Subtle dark card shadows */
+html.dark [class*="shadow-[0_8px_"] {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+/* Native inputs & selects */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color-scheme: dark;
+}
+html.dark select option {
+  background-color: #111827;
+  color: #E2E8F0;
+}
+
