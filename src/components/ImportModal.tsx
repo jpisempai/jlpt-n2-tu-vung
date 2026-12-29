@@ -219,7 +219,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             className="min-h-[42px] px-3.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-200/70 flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Khôi phục 48 từ mẫu</span>
+            <span>Khôi phục bộ từ mặc định</span>
           </button>
 
           <div className="flex items-center gap-2">

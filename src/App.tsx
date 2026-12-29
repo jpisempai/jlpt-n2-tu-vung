@@ -162,6 +162,11 @@ export default function App() {
     setDailyStats((prev) => incrementDailyReview(prev, count));
   };
 
+  const errorBookRef = useRef(errorBook);
+  useEffect(() => {
+    errorBookRef.current = errorBook;
+  }, [errorBook]);
+
   const handleRateWord = (id: string, rating: SrsRating) => {
     setSrsMap((prev) => ({
       ...prev,
@@ -172,16 +177,15 @@ export default function App() {
     if (!isCorrect) {
       setHardIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     }
-    setErrorBook((prev) => {
-      const res = recordErrorBookAttempt(prev, id, isCorrect, 'Flashcard');
-      if (res.graduated) {
-        showNotice('Đã đạt 3/3 ở 3 thời điểm ôn — tự xóa khỏi Sổ ghi lỗi!');
-      } else if (res.countedCorrect) {
-        const entry = res.nextState.entries[id];
-        if (entry) showNotice(`Sổ lỗi: đạt ${entry.consecutiveCorrect}/3 — hẹn lần kế sau 4 giờ.`);
-      }
-      return res.nextState;
-    });
+    const res = recordErrorBookAttempt(errorBookRef.current, id, isCorrect, 'Flashcard');
+    errorBookRef.current = res.nextState;
+    setErrorBook(res.nextState);
+    if (res.graduated) {
+      showNotice('Đã đạt 3/3 ở 3 thời điểm ôn — tự xóa khỏi Sổ ghi lỗi!');
+    } else if (res.countedCorrect) {
+      const entry = res.nextState.entries[id];
+      if (entry) showNotice(`Sổ lỗi: đạt ${entry.consecutiveCorrect}/3 — hẹn lần kế sau 4 giờ.`);
+    }
   };
 
   const handleWordResult = (wordId: string, isCorrect: boolean, source: string) => {
@@ -190,44 +194,41 @@ export default function App() {
       ...prev,
       [wordId]: applyQuizSrs(prev[wordId], isCorrect),
     }));
-    setErrorBook((prev) => {
-      const res = recordErrorBookAttempt(prev, wordId, isCorrect, source);
-      if (res.graduated) {
-        showNotice('Đã đạt 3/3 ở 3 thời điểm ôn — tự xóa khỏi Sổ ghi lỗi!');
-      } else if (res.countedCorrect) {
-        const entry = res.nextState.entries[wordId];
-        if (entry) showNotice(`Sổ lỗi: đạt ${entry.consecutiveCorrect}/3 — hẹn lần kế sau 4 giờ.`);
-      }
-      return res.nextState;
-    });
+    const res = recordErrorBookAttempt(errorBookRef.current, wordId, isCorrect, source);
+    errorBookRef.current = res.nextState;
+    setErrorBook(res.nextState);
+    if (res.graduated) {
+      showNotice('Đã đạt 3/3 ở 3 thời điểm ôn — tự xóa khỏi Sổ ghi lỗi!');
+    } else if (res.countedCorrect) {
+      const entry = res.nextState.entries[wordId];
+      if (entry) showNotice(`Sổ lỗi: đạt ${entry.consecutiveCorrect}/3 — hẹn lần kế sau 4 giờ.`);
+    }
   };
 
   const handleBatchWordResults = (
     results: { wordId: string; isCorrect: boolean; source: string }[]
   ) => {
     if (results.length === 0) return;
+    const now = Date.now();
     setSrsMap((prev) => {
       const next = { ...prev };
-      const now = Date.now();
       for (const r of results) {
         next[r.wordId] = applyQuizSrs(next[r.wordId], r.isCorrect, now);
       }
       return next;
     });
-    setErrorBook((prev) => {
-      let cur = prev;
-      let graduated = 0;
-      const now = Date.now();
-      for (const r of results) {
-        const res = recordErrorBookAttempt(cur, r.wordId, r.isCorrect, r.source, now);
-        cur = res.nextState;
-        if (res.graduated) graduated += 1;
-      }
-      if (graduated > 0) {
-        showNotice(`Đã khắc phục và tự xóa ${graduated} từ khỏi Sổ ghi lỗi!`);
-      }
-      return cur;
-    });
+    let cur = errorBookRef.current;
+    let graduated = 0;
+    for (const r of results) {
+      const res = recordErrorBookAttempt(cur, r.wordId, r.isCorrect, r.source, now);
+      cur = res.nextState;
+      if (res.graduated) graduated += 1;
+    }
+    errorBookRef.current = cur;
+    setErrorBook(cur);
+    if (graduated > 0) {
+      showNotice(`Đã khắc phục và tự xóa ${graduated} từ khỏi Sổ ghi lỗi!`);
+    }
   };
 
   const handleDailyGoalChange = (goal: number) => {

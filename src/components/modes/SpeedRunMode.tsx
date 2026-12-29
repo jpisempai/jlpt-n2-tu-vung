@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
   RotateCcw,
@@ -108,6 +108,13 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
   const [flashState, setFlashState] = useState<'idle' | 'ok' | 'bad'>('idle');
   const [card, setCard] = useState<SpeedCard | null>(null);
   const [missed, setMissed] = useState<MissedEntry[]>([]);
+  const nextTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (nextTimerRef.current) window.clearTimeout(nextTimerRef.current);
+    };
+  }, []);
 
   const distractorPool = useMemo(
     () => (words.length >= 6 ? words : allWords),
@@ -134,7 +141,6 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
       setTimeLeft((t) => {
         if (t <= 1) {
           window.clearInterval(id);
-          setPhase('done');
           return 0;
         }
         return t - 1;
@@ -142,6 +148,16 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
     }, 1000);
     return () => window.clearInterval(id);
   }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'playing' && timeLeft === 0) {
+      if (nextTimerRef.current) {
+        window.clearTimeout(nextTimerRef.current);
+        nextTimerRef.current = null;
+      }
+      setPhase('done');
+    }
+  }, [phase, timeLeft]);
 
   // Persist new high score when round ends
   useEffect(() => {
@@ -158,12 +174,10 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
       setAnswered((a) => a + 1);
 
       if (ok) {
+        const nextStreak = streak + 1;
         setScore((s) => s + 1);
-        setStreak((prev) => {
-          const next = prev + 1;
-          setBestStreak((b) => Math.max(b, next));
-          return next;
-        });
+        setStreak(nextStreak);
+        setBestStreak((b) => Math.max(b, nextStreak));
         setFlashState('ok');
       } else {
         setStreak(0);
@@ -178,12 +192,14 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
         setFlashState('bad');
       }
 
-      window.setTimeout(() => {
+      if (nextTimerRef.current) window.clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = window.setTimeout(() => {
+        nextTimerRef.current = null;
         setFlashState('idle');
         setCard(makeCard(words, distractorPool, card.target.id));
       }, 220);
     },
-    [phase, card, flashState, words, distractorPool]
+    [phase, card, flashState, words, distractorPool, streak]
   );
 
   // Desktop keyboard shortcuts (Left/A = Sai, Right/D = Đúng)

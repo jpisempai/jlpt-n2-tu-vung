@@ -156,8 +156,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   }, [words, includeExtras, format]);
 
   const sig = useMemo(
-    () =>
-      `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}-${includeExtras}-${format}`,
+    () => `${words.map((w) => w.id).join(',')}|${includeExtras}|${format}`,
     [words, includeExtras, format]
   );
 

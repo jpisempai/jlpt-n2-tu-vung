@@ -63,7 +63,7 @@ export const ListMode: React.FC<ListModeProps> = ({
   }, []);
 
   // Reset pagination & stop auto-reading if filtered word list changes
-  const wordsSig = `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}`;
+  const wordsSig = words.map((w) => w.id).join(',');
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
     visibleCountRef.current = PAGE_SIZE;

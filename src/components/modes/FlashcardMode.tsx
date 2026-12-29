@@ -43,7 +43,7 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
   const [showHintHira, setShowHintHira] = useState(false);
   const [isShuffled, setIsShuffled] = useState(false);
 
-  const wordsSignature = `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}`;
+  const wordsSignature = words.map((w) => w.id).join(',');
   useEffect(() => {
     setDeck(isShuffled ? shuffleArray(words) : words);
     setIndex(0);

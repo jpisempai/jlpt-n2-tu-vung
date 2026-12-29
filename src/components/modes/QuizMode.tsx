@@ -112,10 +112,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const [isFinished, setIsFinished] = useState(false);
   const [reviewingWrong, setReviewingWrong] = useState(false);
 
-  const wordsSignature = useMemo(
-    () => `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}`,
-    [words]
-  );
+  const wordsSignature = useMemo(() => words.map((w) => w.id).join(','), [words]);
 
   const startSession = (source: VocabItem[], isWrongReview = false, limitOverride?: number) => {
     const limit = isWrongReview ? 0 : limitOverride ?? sessionSize;

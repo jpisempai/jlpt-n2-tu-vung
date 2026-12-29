@@ -144,7 +144,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
   }, [entries, allWords]);
 
   const wordsSig = useMemo(
-    () => `${words.length}-${words[0]?.id ?? ''}-${words[words.length - 1]?.id ?? ''}-${includeExtras}`,
+    () => `${words.map((w) => w.id).join(',')}|${includeExtras}`,
     [words, includeExtras]
   );
 
