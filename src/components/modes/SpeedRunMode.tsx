@@ -343,36 +343,24 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
   const urgent = timeLeft <= 10;
 
   return (
-    <div className="max-w-lg mx-auto space-y-4">
-      {/* Live bar */}
+    <div className="max-w-lg mx-auto space-y-3">
+      {/* Live timer & score bar */}
       <div className="flex items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+        <span
+          className={`inline-flex items-center gap-1 font-bold text-sm ${
+            urgent ? 'text-rose-600' : 'text-slate-900'
+          }`}
+        >
+          <Timer className="w-4 h-4" />
+          {timeLeft}s
+        </span>
         <div className="flex items-center gap-3">
-          <span
-            className={`inline-flex items-center gap-1 font-bold text-sm ${
-              urgent ? 'text-rose-600' : 'text-slate-900'
-            }`}
-          >
-            <Timer className="w-4 h-4" />
-            {timeLeft}s
-          </span>
           <span className="font-semibold text-teal-700">Điểm: {score}</span>
           <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
             <Flame className="w-3.5 h-3.5" />
             {streak}
           </span>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowHira((v) => !v)}
-          className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
-            showHira
-              ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
-              : 'bg-slate-100 text-slate-600'
-          }`}
-        >
-          Hira: {showHira ? 'Bật' : 'Tắt'}
-        </button>
       </div>
 
       {/* Countdown progress */}
@@ -387,7 +375,7 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
 
       {/* Pair card */}
       <div
-        className={`rounded-3xl p-7 sm:p-9 text-center border transition-colors shadow-[0_8px_28px_rgba(15,23,42,0.04)] ${
+        className={`rounded-3xl p-6 sm:p-8 text-center border transition-colors shadow-[0_8px_28px_rgba(15,23,42,0.04)] ${
           flashState === 'ok'
             ? 'bg-emerald-50 border-emerald-400'
             : flashState === 'bad'
@@ -395,12 +383,12 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
             : 'bg-white border-slate-200/85'
         }`}
       >
-        <div className="flex justify-end mb-2">
+        <div className="flex justify-end mb-1">
           <button
             type="button"
             onClick={() => speakJapanese(card.target.kanji)}
             aria-label="Nghe từ"
-            className="min-w-[38px] min-h-[38px] rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 flex items-center justify-center cursor-pointer"
+            className="min-w-[36px] min-h-[36px] rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 flex items-center justify-center cursor-pointer"
           >
             <Volume2 className="w-4 h-4" />
           </button>
@@ -413,7 +401,7 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
           <p className="font-jp text-sm text-teal-700 mt-1.5">{card.target.hira}</p>
         )}
 
-        <div className="w-12 h-px bg-slate-200 mx-auto my-5" />
+        <div className="w-12 h-px bg-slate-200 mx-auto my-4" />
 
         <p className="text-lg sm:text-xl font-medium text-slate-800 leading-snug">
           {card.shownMeaning}
@@ -425,7 +413,7 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
         <button
           type="button"
           onClick={() => handleAnswer(false)}
-          className="min-h-[64px] rounded-2xl bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-[0.98] text-rose-700 font-semibold text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
+          className="min-h-[60px] rounded-2xl bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-[0.98] text-rose-700 font-semibold text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
         >
           <X className="w-5 h-5" />
           <span>Sai</span>
@@ -434,10 +422,25 @@ export const SpeedRunMode: React.FC<SpeedRunModeProps> = ({
         <button
           type="button"
           onClick={() => handleAnswer(true)}
-          className="min-h-[64px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
+          className="min-h-[60px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
         >
           <Check className="w-5 h-5" />
           <span>Đúng</span>
+        </button>
+      </div>
+
+      {/* Toggle below playable content */}
+      <div className="flex justify-center pt-1">
+        <button
+          type="button"
+          onClick={() => setShowHira((v) => !v)}
+          className={`min-h-[34px] px-3.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+            showHira
+              ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
+              : 'bg-white border border-slate-200 text-slate-600'
+          }`}
+        >
+          Hiện Hiragana: {showHira ? 'Bật' : 'Tắt'}
         </button>
       </div>
     </div>

@@ -39,17 +39,10 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
         <input id="searchInput" type="search" placeholder="Tìm Kanji, Hiragana, nghĩa, câu ví dụ..." class="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-teal-500" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <select id="chapterSelect" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-500"></select>
-          <select id="lessonSelect" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-500"></select>
+          <div id="lessonSlot"></div>
         </div>
+        <div id="multiLessonPanel" class="hidden"></div>
         <div id="statusBar" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
-        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-2">
-            <button onclick="exportBackup()" class="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Sao lưu tiến độ</button>
-            <button onclick="document.getElementById('backupFile').click()" class="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Khôi phục</button>
-            <input id="backupFile" type="file" accept=".json,application/json" class="hidden" />
-          </div>
-          <span id="backupMsg" class="text-[11px] text-emerald-700 font-medium"></span>
-        </div>
       </div>
     </div>
   </header>
@@ -238,7 +231,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
 
     let state = {
       mode: 'flashcard', quizTab: 'mcq', lsTab: 'sentence-mcq', lsTarget: 'vi', sentenceTab: 'build',
-      chapter: 'all', lesson: 'all', status: 'all', query: '', errOpen: false, notice: '', noticeTimer: null,
+      chapter: 'all', lesson: 'all', multiLesson: false, lessons: [], status: 'all', query: '', errOpen: false, notice: '', noticeTimer: null,
       fcIdx: 0, fcFlip: false, fcHint: false,
       quizDir: 'jp-vi', quizSize: 20, quizQs: [], quizIdx: 0, quizPicked: null, quizScore: 0, quizStreak: 0, quizWrong: [],
       mockPhase: 'setup', mockSize: 20, mockTimer: true, mockQs: [], mockAns: {}, mockIdx: 0, mockTotalSec: 0, mockLeft: 0, mockTimerId: null,
@@ -285,8 +278,13 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     function filtered() {
       const q = state.query.trim().toLowerCase();
       return VOCAB.filter((w) => {
-        if (state.chapter !== 'all' && chOf(w) !== state.chapter) return false;
-        if (state.lesson !== 'all' && w.lesson !== state.lesson) return false;
+        if (state.multiLesson) {
+          if (state.lessons.length > 0) { if (!state.lessons.includes(w.lesson)) return false; }
+          else if (state.chapter !== 'all' && chOf(w) !== state.chapter) return false;
+        } else {
+          if (state.chapter !== 'all' && chOf(w) !== state.chapter) return false;
+          if (state.lesson !== 'all' && w.lesson !== state.lesson) return false;
+        }
         if (state.status === 'due' && !isDue(w.id)) return false;
         if (state.status === 'error' && !errorBook.entries[w.id]) return false;
         if (state.status === 'hard' && !hardSet.has(w.id)) return false;
@@ -324,7 +322,28 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       const { chapters, lessons } = getChaptersAndLessons();
       document.getElementById('chapterSelect').innerHTML = '<option value="all">Tất cả chương ('+VOCAB.length+' từ)</option>' + chapters.map((c) => '<option value="'+c.id+'"'+(state.chapter===c.id?' selected':'')+'>'+esc(c.id===13?c.title:'Chương '+c.id+': '+c.title)+' ('+c.count+')</option>').join('');
       const sl = state.chapter === 'all' ? lessons : lessons.filter((l) => l.chapter === state.chapter);
-      document.getElementById('lessonSelect').innerHTML = '<option value="all">'+(state.chapter==='all'?'Tất cả bài học':'Tất cả bài trong Chương '+state.chapter)+'</option>' + sl.map((l) => '<option value="'+l.id+'"'+(state.lesson===l.id?' selected':'')+'>'+esc((state.chapter==='all'?'C'+l.chapter+' · ':'')+(l.lessonNum===6?l.title:'Bài '+l.lessonNum+': '+l.title))+' ('+l.count+')</option>').join('');
+      const slot = document.getElementById('lessonSlot');
+      const mp = document.getElementById('multiLessonPanel');
+      if (slot) {
+        if (state.multiLesson) {
+          slot.innerHTML = '<div class="h-10 px-3 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-between gap-2 text-xs"><span class="font-medium text-teal-800 truncate">'+(state.lessons.length?'Đang trộn '+state.lessons.length+' bài':'Chưa chọn bài (lấy tất cả)')+'</span><button onclick="toggleMultiLesson()" class="text-teal-700 font-semibold whitespace-nowrap">Tắt trộn</button></div>';
+        } else {
+          slot.innerHTML = '<div class="flex gap-1.5"><select id="lessonSelect" class="flex-1 min-w-0 h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-teal-500"><option value="all">'+(state.chapter==='all'?'Tất cả bài học':'Tất cả bài trong Chương '+state.chapter)+'</option>' + sl.map((l) => '<option value="'+l.id+'"'+(state.lesson===l.id?' selected':'')+'>'+esc((state.chapter==='all'?'C'+l.chapter+' · ':'')+(l.lessonNum===6?l.title:'Bài '+l.lessonNum+': '+l.title))+' ('+l.count+')</option>').join('') + '</select><button onclick="toggleMultiLesson()" class="h-10 px-2.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0">Trộn nhiều bài</button></div>';
+          const lsEl = document.getElementById('lessonSelect');
+          if (lsEl) lsEl.onchange = (e) => { state.lesson = e.target.value === 'all' ? 'all' : Number(e.target.value); state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+        }
+      }
+      if (mp) {
+        if (state.multiLesson) {
+          mp.classList.remove('hidden');
+          const pickedObjs = state.lessons.map((id) => lessons.find((l) => l.id === id)).filter(Boolean);
+          const chips = pickedObjs.length ? '<div class="flex flex-wrap gap-1 pb-1.5 border-b border-teal-100">' + pickedObjs.map((l) => '<button onclick="toggleMixLesson('+l.id+')" class="px-2 h-6 rounded-md bg-teal-600 text-white text-[11px] font-medium">'+(l.chapter===13?'BS':'C'+l.chapter)+(l.lessonNum===6?'':'·B'+l.lessonNum)+' ×</button>').join('') + '</div>' : '';
+          mp.innerHTML = '<div class="rounded-xl border border-teal-200 bg-teal-50/40 p-2.5 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-slate-600 font-medium">Chọn nhiều bài (có thể xuyên chương)</span><div class="flex gap-1.5"><button onclick="selectChapterLessons()" class="px-2 h-7 rounded-md bg-white border border-slate-200 text-slate-700 font-medium">'+(state.chapter==='all'?'Chọn tất cả':'Chọn C'+state.chapter)+'</button>'+(state.lessons.length?'<button onclick="clearMixLessons()" class="px-2 h-7 rounded-md bg-white border border-rose-200 text-rose-600 font-medium">Bỏ chọn ('+state.lessons.length+')</button>':'')+'</div></div>'+chips+'<div class="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + sl.map((l) => { const on = state.lessons.includes(l.id); return '<button onclick="toggleMixLesson('+l.id+')" class="min-h-[36px] px-2.5 py-1 rounded-lg border text-left text-xs flex items-center justify-between gap-2 '+(on?'bg-teal-600 border-teal-600 text-white font-semibold':'bg-white border-slate-200 text-slate-700')+'"><span class="truncate">'+esc((state.chapter==='all'?'C'+l.chapter+' · ':'')+(l.lessonNum===6?l.title:'Bài '+l.lessonNum+': '+l.title))+'</span><span class="text-[10px] shrink-0">('+l.count+')'+(on?' ✓':'')+'</span></button>'; }).join('') + '</div></div>';
+        } else {
+          mp.classList.add('hidden');
+          mp.innerHTML = '';
+        }
+      }
       document.getElementById('statusBar').innerHTML = [['all','Tất cả'],['due','Cần ôn'],['error','Sổ lỗi'],['unmastered','Chưa thuộc'],['hard','Từ khó ★'],['mastered','Đã thuộc ✓']].map(([id,l]) => '<button onclick="setStatus(\\''+id+'\\')" class="px-3 h-9 rounded-lg text-xs font-medium whitespace-nowrap '+(state.status===id?(id==='error'?'bg-rose-600 text-white':'bg-slate-900 text-white'):(id==='error'?'bg-rose-50 text-rose-700 border border-rose-200':'bg-slate-100 text-slate-700'))+'">'+l+'</button>').join('');
       const dueCnt = VOCAB.filter((w) => isDue(w.id)).length;
       const errCnt = Object.keys(errorBook.entries).length;
@@ -340,7 +359,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       const n = dist.length, picked = [], seen = new Set([target.id]); let tries = 0;
       while (picked.length < 3 && tries < Math.min(n*3, 60) && n > 1) {
         tries++; const c = dist[Math.floor(Math.random()*n)]; if (!c || seen.has(c.id)) continue; seen.add(c.id);
-        if (c.kanji !== target.kanji && (!byMeaning || c.meaning !== target.meaning) && !picked.some((p) => p.kanji===c.kanji || (byMeaning && p.meaning===c.meaning))) picked.push(c);
+        if (c.kanji !== target.kanji && c.hira !== target.hira && (!byMeaning || c.meaning !== target.meaning) && !picked.some((p) => p.kanji===c.kanji || p.hira===c.hira || (byMeaning && p.meaning===c.meaning))) picked.push(c);
       }
       for (let i = 0; i < n && picked.length < 3; i++) { const c = dist[i]; if (c && c.id!==target.id && !picked.some((p)=>p.id===c.id)) picked.push(c); }
       return shuffle([target, ...picked]);
@@ -354,89 +373,142 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       if (state.mode==='quiz' && state.quizTab==='mcq' && state.quizDir==='listen-vi' && state.quizQs[0]) setTimeout(() => speak(state.quizQs[0].t.kanji), 180);
     }
 
+    const viRe = (p) => new RegExp('(?<![\\p{L}\\p{N}])' + p + '(?![\\p{L}\\p{N}])', 'iu');
+    const hasFutVi = (s) => viRe('(?:sẽ|sắp|ngày mai|tuần sau|tháng sau|năm sau)').test(s);
+    const hasPastVi = (s) => viRe('(?:đã|hôm qua|tối qua|tuần trước|tháng trước|năm ngoái|rồi)').test(s);
     const VI_RULES = [
-      [/\\bkhông thể\\b/i, 'có thể', 'Khẳng định / phủ định'],
-      [/\\bcó thể\\b/i, 'không thể', 'Khẳng định / phủ định'],
-      [/\\bkhông được\\b/i, 'được phép', 'Khẳng định / phủ định'],
-      [/\\bkhông phải\\b/i, 'đúng là', 'Khẳng định / phủ định'],
-      [/\\bchưa\\b/i, 'đã', 'Khẳng định / thì'],
-      [/\\bkhông\\b/i, 'có', 'Khẳng định / phủ định'],
-      [/\\bđã\\b/i, 'sẽ', 'Đổi thì (đã / sẽ)'],
-      [/\\bsẽ\\b/i, 'đã', 'Đổi thì (sẽ / đã)'],
-      [/\\bđang\\b/i, 'vừa mới', 'Đổi trạng thái thời gian'],
-      [/\\bhôm nay\\b/i, 'hôm qua', 'Đổi mốc thời gian'],
-      [/\\bhôm qua\\b/i, 'ngày mai', 'Đổi mốc thời gian'],
-      [/\\bngày mai\\b/i, 'hôm qua', 'Đổi mốc thời gian'],
-      [/\\bnăm ngoái\\b/i, 'năm sau', 'Đổi mốc thời gian'],
-      [/\\bnăm nay\\b/i, 'năm ngoái', 'Đổi mốc thời gian'],
-      [/\\btuần trước\\b/i, 'tuần sau', 'Đổi mốc thời gian'],
-      [/\\btuần sau\\b/i, 'tuần trước', 'Đổi mốc thời gian'],
-      [/\\btrước khi\\b/i, 'sau khi', 'Trước / sau'],
-      [/\\bsau khi\\b/i, 'trước khi', 'Trước / sau'],
-      [/\\bnhiều\\b/i, 'ít', 'Số lượng / mức độ'],
-      [/\\btăng\\b/i, 'giảm', 'Tăng / giảm'],
-      [/\\bgiảm\\b/i, 'tăng', 'Tăng / giảm'],
-      [/\\bcó lợi\\b/i, 'bất lợi', 'Trái nghĩa'],
-      [/\\bcẩn thận\\b/i, 'lơ là', 'Trái nghĩa'],
-      [/\\bthành công\\b/i, 'thất bại', 'Trái nghĩa'],
-      [/\\bthất bại\\b/i, 'thành công', 'Trái nghĩa'],
-      [/\\btôi\\b/i, 'anh ấy', 'Đổi chủ thể'],
-      [/\\banh ấy\\b/i, 'cô ấy', 'Đổi chủ thể'],
-      [/\\bcô ấy\\b/i, 'tôi', 'Đổi chủ thể'],
-      [/\\bchỉ\\b/i, 'cũng', 'Đổi phạm vi']
+      [viRe('không được phép'), 'được phép', 'Đổi khẳng định / phủ định'],
+      [viRe('không cần phải'), 'cần phải', 'Đổi khẳng định / phủ định'],
+      [viRe('không đồng ý'), 'đồng ý', 'Đổi khẳng định / phủ định'],
+      [viRe('không chấp nhận'), 'chấp nhận', 'Đổi khẳng định / phủ định'],
+      [viRe('không cho phép'), 'cho phép', 'Đổi khẳng định / phủ định'],
+      [viRe('không thể'), 'có thể', 'Đổi khẳng định / phủ định', (s) => !viRe('không thể không').test(s)],
+      [viRe('có thể'), 'không thể', 'Đổi khẳng định / phủ định', (s) => !viRe('không có thể|có thể là').test(s) && !s.trim().endsWith('?')],
+      [viRe('không còn'), 'vẫn còn', 'Đổi khẳng định / phủ định'],
+      [viRe('vẫn còn'), 'không còn', 'Đổi khẳng định / phủ định'],
+      [viRe('chưa từng'), 'đã từng', 'Đổi khẳng định / phủ định'],
+      [viRe('đã từng'), 'chưa từng', 'Đổi khẳng định / phủ định'],
+      [viRe('không muốn'), 'muốn', 'Đổi khẳng định / phủ định', (s) => !viRe('(?:chứ|hay) không muốn').test(s)],
+      [viRe('không nên'), 'nên', 'Đổi khẳng định / phủ định'],
+      [viRe('không thích'), 'thích', 'Đổi khẳng định / phủ định'],
+      [viRe('không hiểu'), 'đã hiểu', 'Đổi khẳng định / phủ định', (s) => !viRe('không hiểu (?:sao|tại sao|làm sao|vì sao)').test(s)],
+      [viRe('không nhớ'), 'vẫn nhớ', 'Đổi khẳng định / phủ định', (s) => !viRe('không nhớ rõ|không nhớ là').test(s)],
+      [viRe('không biết'), 'đã biết', 'Đổi khẳng định / phủ định', (s) => !viRe('không biết (?:bao nhiêu|mấy|tại sao|làm sao|vì sao|cách nào|là gì|chừng nào|liệu)').test(s)],
+      [viRe('sẽ không'), 'sẽ', 'Đổi khẳng định / phủ định', (s) => !viRe('sẽ không (?:nói gì|làm gì|biết gì|bao giờ)').test(s)],
+      [viRe('đã không'), 'đã', 'Đổi khẳng định / phủ định', (s) => !viRe('đã không (?:nói gì|làm gì|biết gì|thấy gì|nghe gì|ăn gì|đi đâu|hiểu gì|có gì)').test(s)],
+      [viRe('trước khi'), 'sau khi', 'Đổi trình tự thời gian'],
+      [viRe('sau khi'), 'trước khi', 'Đổi trình tự thời gian'],
+      [viRe('buổi sáng'), 'buổi tối', 'Đổi mốc thời gian'],
+      [viRe('buổi tối'), 'buổi sáng', 'Đổi mốc thời gian'],
+      [viRe('tuần này'), 'tuần sau', 'Đổi mốc thời gian', (s) => !hasPastVi(s)],
+      [viRe('tuần trước'), 'tuần này', 'Đổi mốc thời gian', (s) => !hasFutVi(s)],
+      [viRe('tháng trước'), 'tháng này', 'Đổi mốc thời gian', (s) => !hasFutVi(s)],
+      [viRe('năm ngoái'), 'năm nay', 'Đổi mốc thời gian', (s) => !hasFutVi(s)],
+      [viRe('sáng nay'), 'tối qua', 'Đổi mốc thời gian', (s) => !hasFutVi(s)],
+      [viRe('mỗi ngày'), 'mỗi tuần', 'Đổi tần suất'],
+      [viRe('mỗi tuần'), 'mỗi tháng', 'Đổi tần suất'],
+      [viRe('mỗi tháng'), 'mỗi năm', 'Đổi tần suất'],
+      [viRe('thường xuyên'), 'hiếm khi', 'Đổi tần suất'],
+      [viRe('luôn luôn'), 'hiếm khi', 'Đổi tần suất'],
+      [viRe('tăng giá'), 'giảm giá', 'Đổi chiều hướng'],
+      [viRe('giảm giá'), 'tăng giá', 'Đổi chiều hướng'],
+      [viRe('tăng cân'), 'giảm cân', 'Đổi chiều hướng'],
+      [viRe('giảm cân'), 'tăng cân', 'Đổi chiều hướng'],
+      [viRe('mở cửa'), 'đóng cửa', 'Đổi hành động', (s) => !viRe('mở cửa sổ').test(s)],
+      [viRe('đóng cửa'), 'mở cửa', 'Đổi hành động'],
+      [viRe('bật đèn'), 'tắt đèn', 'Đổi hành động'],
+      [viRe('tắt đèn'), 'bật đèn', 'Đổi hành động'],
+      [viRe('bên trong'), 'bên ngoài', 'Đổi vị trí'],
+      [viRe('bên ngoài'), 'bên trong', 'Đổi vị trí'],
+      [viRe('bên trái'), 'bên phải', 'Đổi vị trí'],
+      [viRe('bên phải'), 'bên trái', 'Đổi vị trí'],
+      [viRe('phía trước'), 'phía sau', 'Đổi vị trí'],
+      [viRe('phía sau'), 'phía trước', 'Đổi vị trí'],
+      [viRe('đồng ý với'), 'phản đối', 'Đổi sắc thái nghĩa', (s) => !viRe('(?:không|chưa) đồng ý').test(s)],
+      [viRe('đồng ý'), 'phản đối', 'Đổi sắc thái nghĩa', (s) => !viRe('(?:không|chưa) đồng ý').test(s)],
+      [viRe('phản đối'), 'đồng ý', 'Đổi sắc thái nghĩa', (s) => !viRe('(?:không|chưa) phản đối').test(s)],
+      [viRe('thành công'), 'thất bại', 'Đổi sắc thái nghĩa', (s) => !viRe('(?:không|chưa) thành công').test(s)],
+      [viRe('thất bại'), 'thành công', 'Đổi sắc thái nghĩa', (s) => !viRe('(?:không|chưa) thất bại').test(s)],
+      [viRe('từ chối'), 'chấp nhận', 'Đổi hành động', (s) => !viRe('(?:không|chưa) từ chối').test(s)],
+      [viRe('chấp nhận'), 'từ chối', 'Đổi hành động', (s) => !viRe('(?:không|chưa) chấp nhận').test(s)],
+      [viRe('anh ấy'), 'cô ấy', 'Đổi chủ thể', (s) => !viRe('(?:cô ấy|bạn trai|chồng|ông|bố|anh trai|em trai|đàn ông)').test(s)],
+      [viRe('cô ấy'), 'anh ấy', 'Đổi chủ thể', (s) => !viRe('(?:anh ấy|bạn gái|vợ|bà|mẹ|chị gái|em gái|phụ nữ)').test(s)],
+      [viRe('bố tôi'), 'mẹ tôi', 'Đổi chủ thể', (s) => !viRe('(?:mẹ tôi|ông|chú|bác)').test(s)],
+      [viRe('mẹ tôi'), 'bố tôi', 'Đổi chủ thể', (s) => !viRe('(?:bố tôi|bà|dì|cô)').test(s)]
     ];
     const JP_RULES = [
-      [/ませんでした([。！]?)$/, 'ました$1', 'Khẳng định / phủ định'],
-      [/ません([。！]?)$/, 'ます$1', 'Khẳng định / phủ định'],
-      [/ました([。！]?)$/, 'ませんでした$1', 'Khẳng định / phủ định'],
-      [/ます([。！]?)$/, 'ません$1', 'Khẳng định / phủ định'],
-      [/なかった([。！]?)$/, 'た$1', 'Khẳng định / phủ định'],
-      [/ない([。！]?)$/, 'る$1', 'Khẳng định / phủ định'],
-      [/でした([。！]?)$/, 'ではありませんでした$1', 'Khẳng định / phủ định'],
-      [/です([。！]?)$/, 'ではありません$1', 'Khẳng định / phủ định'],
-      [/ている/, 'ていた', 'Đổi thì (đang / đã)'],
-      [/ていた/, 'ている', 'Đổi thì (đã / đang)'],
-      [/から/, 'まで', 'Trợ từ (から / まで)'],
-      [/まで/, 'から', 'Trợ từ (まで / から)'],
-      [/より/, 'ほど', 'Trợ từ so sánh'],
-      [/だけ/, 'さえ', 'Trợ từ giới hạn'],
-      [/しか/, 'だけ', 'Trợ từ giới hạn'],
-      [/に([、。]?)/, 'で$1', 'Trợ từ (に / で)'],
-      [/で([、。]?)/, 'に$1', 'Trợ từ (で / に)'],
-      [/を/, 'が', 'Trợ từ (を / が)']
+      [/ていませんでした([。！？!?]?)$/, 'ていました$1', 'Đổi khẳng định / phủ định'],
+      [/ていました([。！？!?]?)$/, 'ていませんでした$1', 'Đổi khẳng định / phủ định'],
+      [/ていません([。！？!?]?)$/, 'ています$1', 'Đổi khẳng định / phủ định'],
+      [/ています([。！？!?]?)$/, 'ていません$1', 'Đổi khẳng định / phủ định'],
+      [/ていなかった([。！？!?]?)$/, 'ていた$1', 'Đổi khẳng định / phủ định'],
+      [/ていない([。！？!?]?)$/, 'ている$1', 'Đổi khẳng định / phủ định'],
+      [/ている([。！？!?]?)$/, 'ていない$1', 'Đổi khẳng định / phủ định'],
+      [/ませんでした([。！？!?]?)$/, 'ました$1', 'Đổi khẳng định / phủ định'],
+      [/ました([。！？!?]?)$/, 'ませんでした$1', 'Đổi khẳng định / phủ định'],
+      [/できませんでした([。！？!?]?)$/, 'できました$1', 'Đổi khả năng'],
+      [/できました([。！？!?]?)$/, 'できませんでした$1', 'Đổi khả năng'],
+      [/できません([。！？!?]?)$/, 'できます$1', 'Đổi khả năng'],
+      [/できます([。！？!?]?)$/, 'できません$1', 'Đổi khả năng'],
+      [/できなかった([。！？!?]?)$/, 'できた$1', 'Đổi khả năng'],
+      [/できない([。！？!?]?)$/, 'できる$1', 'Đổi khả năng'],
+      [/ではありません([。！？!?]?)$/, 'です$1', 'Đổi khẳng định / phủ định'],
+      [/じゃありません([。！？!?]?)$/, 'です$1', 'Đổi khẳng định / phủ định'],
+      [/ではない([。！？!?]?)$/, 'だ$1', 'Đổi khẳng định / phủ định'],
+      [/ませんでしたか([。！？!?]?)$/, 'ましたか$1', 'Đổi khẳng định / phủ định'],
+      [/ません([。！？!?]?)$/, 'ます$1', 'Đổi khẳng định / phủ định'],
+      [/ます([。！？!?]?)$/, 'ません$1', 'Đổi khẳng định / phủ định'],
+      [/前に、/, '後に、', 'Đổi trình tự'],
+      [/後に、/, '前に、', 'Đổi trình tự'],
+      [/午前/, '午後', 'Đổi mốc thời gian', (s) => !s.includes('午後')],
+      [/午後/, '午前', 'Đổi mốc thời gian', (s) => !s.includes('午前')],
+      [/入口/, '出口', 'Đổi vị trí', (s) => !s.includes('出口')],
+      [/出口/, '入口', 'Đổi vị trí', (s) => !s.includes('入口')],
+      [/左側/, '右側', 'Đổi vị trí', (s) => !s.includes('右側')],
+      [/右側/, '左側', 'Đổi vị trí', (s) => !s.includes('左側')],
+      [/彼女/, '彼', 'Đổi chủ thể', (s) => !/彼(?!女)/.test(s)],
+      [/彼(?!女|ら|氏)/, '彼女', 'Đổi chủ thể', (s) => !s.includes('彼女')]
     ];
-    const viTokens = (s) => new Set(String(s||'').toLowerCase().replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter((x)=>x.length>=2));
+    const applyCase = (orig, rep) => { if (!orig || !rep) return rep; const c = orig[0]; return (c === c.toUpperCase() && c !== c.toLowerCase()) ? rep[0].toUpperCase() + rep.slice(1) : rep; };
+    const swapSafe = (s, rule) => { const [re, rep, , guard] = rule; const m = s.match(re); if (!m || m.index == null) return null; if (guard && !guard(s)) return null; const r = applyCase(m[0], rep.replace(/\\$1/g, m[1] || '')); const out = s.slice(0, m.index) + r + s.slice(m.index + m[0].length); return out === s ? null : out; };
+    const VI_NUM_RE = /(?<![\\p{L}\\p{N}])(\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s+(yên|giờ|phút|giây|ngày|tuần|tháng|năm|lần|người|cái|chiếc|cuốn|quyển|chai|ly|tầng|%|km|m|kg)(?![\\p{L}\\p{N}])/iu;
+    const JP_NUM_RE = /(\\d{1,3}(?:,\\d{3})+|\\d+)(万円|千円|円|時間|年間|週間|か月|ヶ月|カ月|分|秒|日|年|回|人|枚|本|冊|台|階|%|キロ|メートル)/;
+    const mutateNum = (s, re) => { const m = s.match(re); if (!m || m.index == null) return null; const raw = m[1], n = Number(raw.replace(/[.,]/g, '')); if (!isFinite(n) || n <= 0) return null; const alt = n >= 10000 ? n + 5000 : n >= 1000 ? n + 500 : n >= 100 ? n + 100 : n >= 10 ? n + 5 : n + 1; const altStr = raw.includes('.') ? alt.toLocaleString('vi-VN') : raw.includes(',') ? alt.toLocaleString('en-US') : String(alt); return s.slice(0, m.index) + m[0].replace(raw, altStr) + s.slice(m.index + m[0].length); };
+    const VI_STOP = new Set(['tôi','bạn','anh','cô','ấy','này','kia','đó','đây','là','và','của','có','không','được','cho','với','trong','ngoài','một','những','các','rất','quá','lắm','đã','đang','sẽ','vẫn','cũng','nhưng','nên','vì','nếu','thì','mà','để','vào','ra','lên','xuống','đến','từ','về','khi','lúc','đều','hãy','phải','bị','làm','việc','người','rồi','thôi']);
+    const viTokens = (s) => new Set(String(s||'').toLowerCase().replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter((x)=>x.length>=2 && !VI_STOP.has(x)));
+    const jpKanji = (s) => new Set([...String(s||'')].filter((c) => /[\\u4e00-\\u9faf]/.test(c)));
+    const jpStyle = (s) => { const t = String(s||'').trim(); if (/[？?]$|ですか。?$|ますか。?$/.test(t)) return 'q'; if (/ました。?$|ませんでした。?$/.test(t)) return 'pp'; if (/ます。?$|ません。?$|です。?$/.test(t)) return 'p'; if (/た。?$|だ。?$/.test(t)) return 'np'; return 'n'; };
     const genViDistractors = (entry, pool) => {
-      const out = [], seen = new Set([entry.vi.trim().toLowerCase()]);
-      const add = (text, trap) => { const k = String(text||'').trim().toLowerCase(); if (!k || seen.has(k) || out.length >= 3) return; seen.add(k); out.push({ uid: 'd'+out.length, text: String(text).trim(), trap, isCorrect: false }); };
-      for (const [re, rep, trap] of VI_RULES) { if (out.length >= 2) break; if (re.test(entry.vi)) { const v = entry.vi.replace(re, rep); if (v.toLowerCase() !== entry.vi.trim().toLowerCase()) add(v, trap); } }
-      const altMean = String(entry.t.meaning||'').split(/[;,/]/)[0].trim();
-      if (altMean && out.length < 3 && entry.vi.toLowerCase().includes(altMean.toLowerCase())) {
-        const swap = pool.find((p) => p.uid !== entry.uid && p.t.id !== entry.t.id && p.t.pos === entry.t.pos && String(p.t.meaning||'').split(/[;,/]/)[0].trim().length >= 3);
-        if (swap) { const sm = String(swap.t.meaning).split(/[;,/]/)[0].trim(); add(entry.vi.replace(new RegExp(altMean.replace(/[.*+?^$\{}()|[\\]\\\\]/g,'\\\\$&'),'i'), sm), 'Đổi nghĩa từ khóa'); }
-      }
+      const out = [], seen = new Set([entry.vi.trim().toLowerCase()]), tags = new Set();
+      const add = (text, trap) => { const k = String(text||'').trim().toLowerCase(); if (!k || k.length < 4 || seen.has(k) || out.length >= 3) return false; seen.add(k); out.push({ uid: 'd'+out.length, text: String(text).trim(), trap, isCorrect: false }); return true; };
+      const nm = mutateNum(entry.vi, VI_NUM_RE);
+      if (nm && add(nm, 'Đổi số liệu / thời gian')) tags.add('Đổi số liệu / thời gian');
+      for (const rule of VI_RULES) { if (out.length >= 2) break; if (tags.has(rule[2])) continue; const v = swapSafe(entry.vi, rule); if (v && add(v, rule[2])) tags.add(rule[2]); }
       if (out.length < 3) {
-        const baseTok = viTokens(entry.vi);
+        const baseTok = viTokens(entry.vi), isQ = /\\?$/.test(entry.vi.trim());
         const scored = pool.filter((p) => p.uid !== entry.uid && !seen.has(p.vi.trim().toLowerCase())).map((p) => {
           const pt = viTokens(p.vi); let ov = 0; pt.forEach((x) => { if (baseTok.has(x)) ov++; });
-          const score = (p.t.lesson === entry.t.lesson ? 14 : 0) + (p.t.pos === entry.t.pos ? 6 : 0) + ov * 5 - Math.abs(p.vi.length - entry.vi.length) * 0.25;
+          const score = (p.t.lesson === entry.t.lesson ? 8 : (chOf(p.t) === chOf(entry.t) ? 4 : 0)) + (/\\?$/.test(p.vi.trim()) === isQ ? 2 : 0) + ov * 3 + Math.max(0, 4 - Math.floor(Math.abs(p.vi.length - entry.vi.length) / 10));
           return { p, score };
-        }).sort((a,b) => b.score - a.score);
-        for (const it of scored) { if (out.length >= 3) break; add(it.p.vi, it.p.t.lesson === entry.t.lesson ? 'Câu gần giống cùng bài' : 'Câu độ dài tương đương'); }
+        }).sort((a,b) => b.score - a.score).slice(0, 12);
+        for (const it of shuffle(scored)) { if (out.length >= 3) break; add(it.p.vi, 'Câu cùng chủ đề'); }
       }
       return shuffle([{ uid: 'correct', text: entry.vi, trap: '', isCorrect: true }, ...out]);
     };
     const genJpDistractors = (entry, pool) => {
-      const out = [], seen = new Set([entry.jp.trim()]);
-      const add = (text, trap) => { const k = String(text||'').trim(); if (!k || seen.has(k) || out.length >= 3) return; seen.add(k); out.push({ uid: 'j'+out.length, text: k, trap, isCorrect: false }); };
-      if (entry.masked) {
-        const cands = shuffle(pool.filter((p) => p.uid !== entry.uid && p.t.id !== entry.t.id && p.t.pos === entry.t.pos && p.t.kanji !== entry.masked.blankText && p.t.kanji.length <= 6));
-        for (const c of cands) { if (out.length >= 1) break; add(entry.masked.before + c.t.kanji + entry.masked.after, 'Đổi từ vựng trọng tâm'); }
-      }
-      for (const [re, rep, trap] of JP_RULES) { if (out.length >= 3) break; if (re.test(entry.jp)) { const v = entry.jp.replace(re, rep); if (v !== entry.jp) add(v, trap); } }
+      const out = [], seen = new Set([entry.jp.trim()]), tags = new Set();
+      const add = (text, trap) => { const k = String(text||'').trim(); if (!k || seen.has(k) || out.length >= 3) return false; seen.add(k); out.push({ uid: 'j'+out.length, text: k, trap, isCorrect: false }); return true; };
+      const nm = mutateNum(entry.jp, JP_NUM_RE);
+      if (nm && add(nm, 'Đổi số liệu / thời gian')) tags.add('Đổi số liệu / thời gian');
+      for (const rule of JP_RULES) { if (out.length >= 2) break; if (tags.has(rule[2])) continue; const v = swapSafe(entry.jp, rule); if (v && add(v, rule[2])) tags.add(rule[2]); }
       if (out.length < 3) {
-        const fb = pool.filter((p) => p.uid !== entry.uid && !seen.has(p.jp.trim())).sort((a,b) => Math.abs(a.jp.length - entry.jp.length) - Math.abs(b.jp.length - entry.jp.length));
-        for (const c of fb) { if (out.length >= 3) break; add(c.jp, 'Câu gần giống độ dài'); }
+        const ck = jpKanji(entry.jp), cs = jpStyle(entry.jp);
+        const scored = pool.filter((p) => p.uid !== entry.uid && !seen.has(p.jp.trim())).map((p) => {
+          const pk = jpKanji(p.jp); let ov = 0; pk.forEach((x) => { if (ck.has(x)) ov++; });
+          const score = (p.t.lesson === entry.t.lesson ? 8 : (chOf(p.t) === chOf(entry.t) ? 4 : 0)) + (jpStyle(p.jp) === cs ? 2.5 : 0) + ov * 2.5 + Math.max(0, 4 - Math.floor(Math.abs(p.jp.length - entry.jp.length) / 5));
+          return { p, score };
+        }).sort((a,b) => b.score - a.score).slice(0, 12);
+        for (const it of shuffle(scored)) { if (out.length >= 3) break; add(it.p.jp, 'Câu cùng chủ đề'); }
       }
       return shuffle([{ uid: 'correct', text: entry.jp, trap: '', isCorrect: true }, ...out]);
     };
@@ -507,6 +579,23 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     }
 
     window.setStatus = (s) => { state.status = s; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    window.toggleMultiLesson = () => {
+      if (!state.multiLesson) { state.multiLesson = true; state.lessons = state.lesson !== 'all' ? [state.lesson] : []; }
+      else { state.lesson = state.lessons.length === 1 ? state.lessons[0] : 'all'; state.multiLesson = false; state.lessons = []; }
+      state.listVisible = LIST_PAGE_SIZE; resetModeData(); render();
+    };
+    window.toggleMixLesson = (id) => {
+      const i = state.lessons.indexOf(id);
+      if (i >= 0) state.lessons.splice(i, 1); else state.lessons.push(id);
+      state.listVisible = LIST_PAGE_SIZE; resetModeData(); render();
+    };
+    window.selectChapterLessons = () => {
+      const { lessons } = getChaptersAndLessons();
+      const ids = (state.chapter === 'all' ? lessons : lessons.filter((l) => l.chapter === state.chapter)).map((l) => l.id);
+      state.lessons = [...new Set([...state.lessons, ...ids])];
+      state.listVisible = LIST_PAGE_SIZE; resetModeData(); render();
+    };
+    window.clearMixLessons = () => { state.lessons = []; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
     window.setMode = (m) => { state.readingAll = false; stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.mode = m; resetModeData(); render(); };
     window.setQuizTab = (t) => { stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.quizTab = t; if (t==='mcq') initQuiz(); else if (t==='mock') state.mockPhase='setup'; else if (t==='ls') initListenSpeak(); else state.srPhase='ready'; render(); };
     window.setLsTab = (t) => { stopAudio(); stopMic(); state.lsTab = t; state.spkTranscript=''; state.spkMsg=''; render(); };
@@ -603,6 +692,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
         state.spkRec = rec; state.spkListening = true; rec.start(); render();
       } catch (e) { state.spkListening=false; state.spkMsg='Không mở được micro.'; render(); }
     };
+    window.spkPrev = () => { stopMic(); state.spkTranscript=''; state.spkMsg=''; state.spkIdx=(state.spkIdx-1+state.spkDeck.length)%state.spkDeck.length; render(); };
     window.spkNext = () => { stopMic(); state.spkTranscript=''; state.spkMsg=''; state.spkIdx=(state.spkIdx+1)%state.spkDeck.length; render(); };
 
     window.srStart = () => {
@@ -620,6 +710,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     window.sbPick = (uid) => { if (state.sbState==='correct') return; const i=state.sbBank.findIndex((t)=>t.uid===uid); if (i>=0) { state.sbSel.push(state.sbBank.splice(i,1)[0]); state.sbState='idle'; render(); } };
     window.sbUnpick = (uid) => { if (state.sbState==='correct') return; const i=state.sbSel.findIndex((t)=>t.uid===uid); if (i>=0) { state.sbBank.push(state.sbSel.splice(i,1)[0]); state.sbState='idle'; render(); } };
     window.sbCheck = () => { const cur=state.sbDeck[state.sbIdx]; const ok=state.sbSel.length===cur.tokens.length && state.sbSel.every((t,i)=>t.text===cur.tokens[i].text); state.sbState=ok?'correct':'wrong'; if (cur && cur.wordId) logResult(cur.wordId, ok, 'Ghép câu'); if (ok) speak(cur.jp); render(); };
+    window.sbPrev = () => { state.sbIdx=(state.sbIdx-1+state.sbDeck.length)%state.sbDeck.length; loadSentence(); render(); };
     window.sbNext = () => { state.sbIdx=(state.sbIdx+1)%state.sbDeck.length; loadSentence(); render(); };
     window.sbShuffle = () => { state.sbDeck=shuffle(state.sbDeck); state.sbIdx=0; loadSentence(); render(); };
 
@@ -673,76 +764,77 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
           (state.fcFlip?'<div class="grid grid-cols-4 gap-2"><button onclick="rateWord(\\''+w.id+'\\',\\'again\\')" class="h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">Quên</button><button onclick="rateWord(\\''+w.id+'\\',\\'hard\\')" class="h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Khó</button><button onclick="rateWord(\\''+w.id+'\\',\\'good\\')" class="h-11 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold">Nhớ</button><button onclick="rateWord(\\''+w.id+'\\',\\'easy\\')" class="h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">Dễ</button></div>':'') +
           '<div class="grid grid-cols-3 gap-2"><button onclick="fcPrev()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Trước</button><button onclick="fcFlipToggle()" class="h-12 rounded-xl bg-teal-600 text-white text-sm font-medium">Lật thẻ</button><button onclick="fcNext()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Sau</button></div></div>';
       } else if (state.mode === 'quiz') {
-        const subTabs = '<div class="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl mb-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mcq'?'bg-white text-slate-900':'text-slate-600')+'">Trắc nghiệm</button><button onclick="setQuizTab(\\'mock\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mock'?'bg-white text-teal-700':'text-slate-600')+'">Đề JLPT</button><button onclick="setQuizTab(\\'ls\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='ls'?'bg-white text-slate-900':'text-slate-600')+'">Nghe & Nói</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='speed'?'bg-white text-slate-900':'text-slate-600')+'">Phản xạ</button></div>';
+        const subTabs = '<div class="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl mt-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mcq'?'bg-white text-slate-900':'text-slate-600')+'">Trắc nghiệm</button><button onclick="setQuizTab(\\'mock\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mock'?'bg-white text-teal-700':'text-slate-600')+'">Đề JLPT</button><button onclick="setQuizTab(\\'ls\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='ls'?'bg-white text-slate-900':'text-slate-600')+'">Nghe & Nói</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='speed'?'bg-white text-slate-900':'text-slate-600')+'">Phản xạ</button></div>';
         if (state.quizTab === 'mock') {
           if (state.mockPhase === 'setup') {
-            app.innerHTML = subTabs + '<div class="max-w-xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-4"><h2 class="text-xl font-bold">Luyện đề mô phỏng JLPT N2</h2><p class="text-sm text-slate-500">Trộn Kanji→Hira, Hira→Kanji, Điền chỗ trống (ẩn nghĩa Việt), và Sắp xếp câu ★ N2.</p><div class="flex justify-center gap-2">'+[12,20,32].map((sz)=>'<button onclick="state.mockSize='+sz+';render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockSize===sz?'bg-teal-600 text-white':'bg-slate-100 text-slate-700')+'">'+sz+' câu</button>').join('')+'</div><div class="flex justify-center gap-2"><button onclick="state.mockTimer=true;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Bật đồng hồ</button><button onclick="state.mockTimer=false;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(!state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Tắt (Tự do)</button></div><button onclick="mockStart()" class="w-full h-12 rounded-2xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu làm đề</button></div>';
+            app.innerHTML = '<div class="max-w-xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-4"><h2 class="text-xl font-bold">Luyện đề mô phỏng JLPT N2</h2><p class="text-sm text-slate-500">Trộn Kanji→Hira, Hira→Kanji, Điền chỗ trống (ẩn nghĩa Việt), và Sắp xếp câu ★ N2.</p><div class="flex justify-center gap-2">'+[12,20,32].map((sz)=>'<button onclick="state.mockSize='+sz+';render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockSize===sz?'bg-teal-600 text-white':'bg-slate-100 text-slate-700')+'">'+sz+' câu</button>').join('')+'</div><div class="flex justify-center gap-2"><button onclick="state.mockTimer=true;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Bật đồng hồ</button><button onclick="state.mockTimer=false;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(!state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Tắt (Tự do)</button></div><button onclick="mockStart()" class="w-full h-12 rounded-2xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu làm đề</button></div>' + subTabs;
           } else if (state.mockPhase === 'result') {
             const ok = state.mockQs.filter((q)=>state.mockAns[q.id]===q.ok).length;
-            app.innerHTML = subTabs + '<div class="max-w-2xl mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-3"><h2 class="text-2xl font-bold">'+ok+'/'+state.mockQs.length+' câu đúng ('+Math.round((ok/Math.max(1,state.mockQs.length))*100)+'%)</h2><div class="flex justify-center gap-2"><button onclick="mockStart()" class="px-5 h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold">Đề mới</button><button onclick="state.mockPhase=\\'setup\\';render();" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Cấu hình</button></div></div><div class="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100">'+state.mockQs.map((q,i)=>{ const p=state.mockAns[q.id], g=p===q.ok, cl=q.opts.find((o)=>o.id===q.ok)?.lbl||''; return '<div class="p-4 text-sm space-y-1"><p class="text-xs font-semibold '+(g?'text-emerald-700':'text-rose-600')+'">Câu '+(i+1)+' · '+(g?'✓ Đúng':'✗ Sai')+'</p><p class="font-jp">'+esc(q.sec==='cloze'?(q.before+q.blank+q.after):(q.prompt||q.jp))+'</p>'+(q.vi?'<p class="text-xs text-slate-500">'+esc(q.vi)+'</p>':'')+'<p class="text-xs text-slate-600">Đáp án: <strong class="font-jp">'+esc(cl)+'</strong></p></div>'; }).join('')+'</div></div>';
+            app.innerHTML = '<div class="max-w-2xl mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-3"><h2 class="text-2xl font-bold">'+ok+'/'+state.mockQs.length+' câu đúng ('+Math.round((ok/Math.max(1,state.mockQs.length))*100)+'%)</h2><div class="flex justify-center gap-2"><button onclick="mockStart()" class="px-5 h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold">Đề mới</button><button onclick="state.mockPhase=\\'setup\\';render();" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Cấu hình</button></div></div><div class="bg-white border border-slate-200 rounded-3xl divide-y divide-slate-100">'+state.mockQs.map((q,i)=>{ const p=state.mockAns[q.id], g=p===q.ok, cl=q.opts.find((o)=>o.id===q.ok)?.lbl||''; return '<div class="p-4 text-sm space-y-1"><p class="text-xs font-semibold '+(g?'text-emerald-700':'text-rose-600')+'">Câu '+(i+1)+' · '+(g?'✓ Đúng':'✗ Sai')+'</p><p class="font-jp">'+esc(q.sec==='cloze'?(q.before+q.blank+q.after):(q.prompt||q.jp))+'</p>'+(q.vi?'<p class="text-xs text-slate-500">'+esc(q.vi)+'</p>':'')+'<p class="text-xs text-slate-600">Đáp án: <strong class="font-jp">'+esc(cl)+'</strong></p></div>'; }).join('')+'</div></div>' + subTabs;
           } else {
             const q = state.mockQs[state.mockIdx]; if (!q) return;
             const pk = state.mockAns[q.id];
-            const body = (q.sec==='kanji-hira'||q.sec==='hira-kanji') ? '<p class="font-jp text-4xl font-semibold text-center py-4">'+esc(q.prompt)+'</p>' : (q.sec==='cloze' ? '<p class="font-jp text-xl py-2">'+esc(q.before)+'<span class="inline-block min-w-[60px] border-b-2 border-teal-500 text-center text-teal-600 mx-1">'+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'（　）')+'</span>'+esc(q.after)+'</p>' : '<div class="flex flex-wrap justify-center gap-2 py-3">'+[0,1,2,3].map((sl)=>'<span class="px-3 h-10 rounded-xl border-2 border-dashed flex items-center text-sm font-jp '+(sl===q.stIdx?'border-amber-400 bg-amber-50 text-amber-800':'border-slate-300 text-slate-400')+'">'+(sl===q.stIdx?('★ '+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'')):(sl+1))+'</span>').join('')+'</div>');
-            app.innerHTML = subTabs + '<div class="max-w-2xl mx-auto space-y-3"><div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs"><span class="font-semibold">Câu '+(state.mockIdx+1)+'/'+state.mockQs.length+'</span><div class="flex items-center gap-2">'+(state.mockTimer?'<span class="font-bold tabular-nums px-2 py-1 rounded bg-slate-100">'+fmtClock(state.mockLeft)+'</span>':'')+'<button onclick="mockSubmit()" class="px-3 h-8 rounded-lg bg-slate-900 text-white font-semibold">Nộp bài</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">'+body+'<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o,oi)=>'<button onclick="mockPick(\\''+q.id+'\\',\\''+o.id+'\\')" class="min-h-[50px] px-4 rounded-2xl border text-left font-jp '+(pk===o.id?'bg-teal-50 border-teal-500 font-semibold':'bg-white border-slate-200')+'">'+(oi+1)+'. '+esc(o.lbl)+'</button>').join('')+'</div><div class="flex justify-between"><button onclick="if(state.mockIdx>0){state.mockIdx--;render();}" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Trước</button><button onclick="if(state.mockIdx+1<state.mockQs.length){state.mockIdx++;render();}else mockSubmit();" class="px-4 h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold">'+(state.mockIdx+1<state.mockQs.length?'Câu tiếp':'Nộp bài')+'</button></div></div></div>';
+            const ansCnt = state.mockQs.filter((x)=>!!state.mockAns[x.id]).length;
+            const body = (q.sec==='kanji-hira'||q.sec==='hira-kanji') ? '<p class="font-jp text-4xl font-semibold text-center py-3">'+esc(q.prompt)+'</p>' : (q.sec==='cloze' ? '<p class="font-jp text-xl py-2">'+esc(q.before)+'<span class="inline-block min-w-[60px] border-b-2 border-teal-500 text-center text-teal-600 mx-1">'+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'（　）')+'</span>'+esc(q.after)+'</p>' : '<div class="flex flex-wrap justify-center gap-2 py-2">'+[0,1,2,3].map((sl)=>'<span class="px-3 h-10 rounded-xl border-2 border-dashed flex items-center text-sm font-jp '+(sl===q.stIdx?'border-amber-400 bg-amber-50 text-amber-800':'border-slate-300 text-slate-400')+'">'+(sl===q.stIdx?('★ '+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'')):(sl+1))+'</span>').join('')+'</div>');
+            app.innerHTML = '<div class="max-w-2xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 bg-white border border-slate-200 rounded-2xl px-3.5 py-2 text-xs"><div class="flex items-center gap-2"><span class="font-semibold tabular-nums">Câu '+(state.mockIdx+1)+'/'+state.mockQs.length+'</span>'+(state.mockTimer?'<span class="font-bold tabular-nums px-2 py-0.5 rounded bg-slate-100">'+fmtClock(state.mockLeft)+'</span>':'')+'</div><div class="flex items-center gap-1.5"><button onclick="if(state.mockIdx>0){state.mockIdx--;render();}" class="px-2.5 h-8 rounded-lg bg-slate-100 text-slate-700 font-medium '+(state.mockIdx===0?'opacity-40':'')+'">Trước</button><button onclick="if(state.mockIdx+1<state.mockQs.length){state.mockIdx++;render();}else mockSubmit();" class="px-3 h-8 rounded-lg bg-teal-600 text-white font-semibold">'+(state.mockIdx+1<state.mockQs.length?'Câu tiếp →':'Nộp bài')+'</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-5 space-y-3.5">'+body+'<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o,oi)=>'<button onclick="mockPick(\\''+q.id+'\\',\\''+o.id+'\\')" class="min-h-[48px] px-4 rounded-2xl border text-left font-jp '+(pk===o.id?'bg-teal-50 border-teal-500 font-semibold':'bg-white border-slate-200')+'">'+(oi+1)+'. '+esc(o.lbl)+'</button>').join('')+'</div></div><div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs"><span class="text-slate-500 tabular-nums">Đã làm: '+ansCnt+'/'+state.mockQs.length+'</span><button onclick="mockSubmit()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Nộp bài & Chấm điểm</button></div></div>' + subTabs;
           }
           return;
         }
         if (state.quizTab === 'ls') {
           if (!state.lsMcqQs.length && !state.spkDeck.length) initListenSpeak();
-          const lsBar = '<div class="max-w-xl mx-auto grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl mb-3 text-xs"><button onclick="setLsTab(\\'sentence-mcq\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='sentence-mcq'?'bg-white text-teal-700':'text-slate-600')+'">Nghe câu</button><button onclick="setLsTab(\\'dictation\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='dictation'?'bg-white text-teal-700':'text-slate-600')+'">Chép từ</button><button onclick="setLsTab(\\'speaking\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='speaking'?'bg-white text-teal-700':'text-slate-600')+'">Luyện nói</button></div>';
+          const lsBar = '<div class="max-w-xl mx-auto grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl mt-3 text-xs"><button onclick="setLsTab(\\'sentence-mcq\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='sentence-mcq'?'bg-white text-teal-700':'text-slate-600')+'">Nghe câu</button><button onclick="setLsTab(\\'dictation\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='dictation'?'bg-white text-teal-700':'text-slate-600')+'">Chép từ</button><button onclick="setLsTab(\\'speaking\\')" class="h-9 rounded-lg font-medium '+(state.lsTab==='speaking'?'bg-white text-teal-700':'text-slate-600')+'">Luyện nói</button></div>';
           if (state.lsTab === 'sentence-mcq') {
-            const tgBar = '<div class="max-w-xs mx-auto grid grid-cols-2 gap-1 p-0.5 bg-slate-200/60 rounded-lg mb-3 text-xs"><button onclick="lsSetTarget(\\'vi\\')" class="h-8 rounded-md font-medium '+(state.lsTarget==='vi'?'bg-white text-teal-700':'text-slate-600')+'">Chọn nghĩa Việt</button><button onclick="lsSetTarget(\\'jp\\')" class="h-8 rounded-md font-medium '+(state.lsTarget==='jp'?'bg-white text-teal-700':'text-slate-600')+'">Chọn câu tiếng Nhật</button></div>';
-            if (state.lsMcqIdx >= state.lsMcqQs.length) { app.innerHTML = subTabs + lsBar + tgBar + '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-3"><h2 class="text-xl font-bold">Hoàn thành: '+state.lsMcqScore+'/'+state.lsMcqQs.length+'</h2><button onclick="initListenSpeak();render();" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Nghe lượt mới</button></div>'; return; }
+            const tgBar = '<div class="max-w-xs mx-auto grid grid-cols-2 gap-1 p-0.5 bg-slate-200/60 rounded-lg mt-3 text-xs"><button onclick="lsSetTarget(\\'vi\\')" class="h-8 rounded-md font-medium '+(state.lsTarget==='vi'?'bg-white text-teal-700':'text-slate-600')+'">Chọn nghĩa Việt</button><button onclick="lsSetTarget(\\'jp\\')" class="h-8 rounded-md font-medium '+(state.lsTarget==='jp'?'bg-white text-teal-700':'text-slate-600')+'">Chọn câu tiếng Nhật</button></div>';
+            if (state.lsMcqIdx >= state.lsMcqQs.length) { app.innerHTML = '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-3"><h2 class="text-xl font-bold">Hoàn thành: '+state.lsMcqScore+'/'+state.lsMcqQs.length+'</h2><button onclick="initListenSpeak();render();" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Nghe lượt mới</button></div>' + tgBar + lsBar + subTabs; return; }
             const q = state.lsMcqQs[state.lsMcqIdx];
-            app.innerHTML = subTabs + lsBar + tgBar + '<div class="max-w-xl mx-auto space-y-3.5"><div class="bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-3">'+(state.lsMcqPicked?'<p class="font-jp text-lg font-semibold">'+esc(q.entry.jp)+'</p>'+(state.lsTarget==='jp'?'<p class="text-sm text-slate-600">'+esc(q.entry.vi)+'</p>':'')+'<p class="text-xs text-slate-500">'+esc(q.entry.t.kanji)+' ('+esc(q.entry.t.hira)+')</p>':'<div class="flex justify-center gap-2"><button onclick="speakLs()" class="px-5 h-11 rounded-xl bg-sky-600 text-white text-sm font-medium">♪ Nghe câu</button><button onclick="speakLs(0.72)" class="px-4 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">Chậm 0.7x</button></div>')+'</div><div class="grid gap-2">'+q.opts.map((o) => { let c='bg-white border-slate-200 text-slate-800'; if (state.lsMcqPicked) c=o.isCorrect?'bg-emerald-50 border-emerald-500 text-emerald-900':(o.uid===state.lsMcqPicked?'bg-rose-50 border-rose-500 text-rose-900':'bg-slate-50 text-slate-400'); return '<button onclick="lsMcqPick(\\''+o.uid+'\\')" class="min-h-[54px] px-4 py-2.5 rounded-2xl border text-left text-sm space-y-1 '+c+'"><p class="'+(state.lsTarget==='jp'?'font-jp text-[15px] leading-relaxed':'')+'">'+esc(o.text)+'</p>'+(state.lsMcqPicked&&!o.isCorrect&&o.trap?'<p class="text-[11px] font-medium text-amber-700">Bẫy: '+esc(o.trap)+'</p>':'')+'</button>'; }).join('')+'</div>'+(state.lsMcqPicked?'<button onclick="lsMcqNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp</button>':'')+'</div>';
+            app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.lsMcqIdx+1)+'/'+state.lsMcqQs.length+' · Điểm: <strong>'+state.lsMcqScore+'</strong></span>'+(state.lsMcqPicked?'<button onclick="lsMcqNext()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Câu tiếp →</button>':'')+'</div><div class="bg-white border border-slate-200 rounded-3xl p-5 text-center space-y-3">'+(state.lsMcqPicked?'<p class="font-jp text-lg font-semibold">'+esc(q.entry.jp)+'</p>'+(state.lsTarget==='jp'?'<p class="text-sm text-slate-600">'+esc(q.entry.vi)+'</p>':'')+'<p class="text-xs text-slate-500">'+esc(q.entry.t.kanji)+' ('+esc(q.entry.t.hira)+')</p>':'<div class="flex justify-center gap-2"><button onclick="speakLs()" class="px-5 h-11 rounded-xl bg-sky-600 text-white text-sm font-medium">♪ Nghe câu</button><button onclick="speakLs(0.72)" class="px-4 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">Chậm 0.7x</button></div>')+'</div><div class="grid gap-2">'+q.opts.map((o) => { let c='bg-white border-slate-200 text-slate-800'; if (state.lsMcqPicked) c=o.isCorrect?'bg-emerald-50 border-emerald-500 text-emerald-900':(o.uid===state.lsMcqPicked?'bg-rose-50 border-rose-500 text-rose-900':'bg-slate-50 text-slate-400'); return '<button onclick="lsMcqPick(\\''+o.uid+'\\')" class="min-h-[50px] px-4 py-2 rounded-2xl border text-left text-sm space-y-1 '+c+'"><p class="'+(state.lsTarget==='jp'?'font-jp text-[15px] leading-relaxed':'')+'">'+esc(o.text)+'</p>'+(state.lsMcqPicked&&!o.isCorrect&&o.trap?'<p class="text-[11px] font-medium text-amber-700">Bẫy: '+esc(o.trap)+'</p>':'')+'</button>'; }).join('')+'</div></div>' + tgBar + lsBar + subTabs;
           } else if (state.lsTab === 'dictation') {
             const d = state.dictDeck[state.dictIdx];
-            if (!d || !d.masked) { app.innerHTML = subTabs + lsBar + '<div class="text-center text-sm text-slate-500 p-8">Chưa có câu phù hợp.</div>'; return; }
-            app.innerHTML = subTabs + lsBar + '<div class="max-w-xl mx-auto space-y-3.5"><div class="bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-3"><div class="flex justify-center gap-2"><button onclick="speakDict()" class="px-4 h-10 rounded-xl bg-sky-600 text-white text-xs font-medium">♪ Nghe câu</button><button onclick="speakDict(0.72)" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Chậm 0.7x</button></div><p class="font-jp text-lg">'+esc(d.masked.before)+(state.dictState!=='idle'?'<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">'+esc(d.masked.blankText)+'</span>':'<span class="inline-block min-w-[60px] border-b-2 border-dashed border-teal-500 text-teal-600">（　）</span>')+esc(d.masked.after)+'</p><p class="text-sm text-slate-600">'+esc(d.vi)+'</p></div><input id="dictIn" value="'+esc(state.dictVal)+'" '+(state.dictState!=='idle'?'disabled':'')+' placeholder="Gõ Kanji hoặc Hiragana..." class="w-full h-12 px-4 rounded-2xl border border-slate-300 font-jp text-lg" />'+(state.dictState==='idle'?'<div class="grid grid-cols-2 gap-2"><button onclick="dictGiveUp()" class="h-11 rounded-xl bg-slate-100 text-sm font-medium">Xem đáp án</button><button onclick="dictCheck()" class="h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Kiểm tra</button></div>':'<div class="p-4 rounded-2xl border '+(state.dictState==='correct'?'bg-emerald-50 border-emerald-200':'bg-rose-50 border-rose-200')+' flex justify-between items-center"><span class="text-sm font-semibold">'+(state.dictState==='correct'?'Chính xác!':'Đáp án: ')+esc(d.t.kanji)+' ('+esc(d.t.hira)+')</span><button onclick="dictNext()" class="px-4 h-10 rounded-xl bg-slate-900 text-white text-xs font-medium">Tiếp</button></div>')+'</div>';
+            if (!d || !d.masked) { app.innerHTML = '<div class="text-center text-sm text-slate-500 p-8">Chưa có câu phù hợp.</div>' + lsBar + subTabs; return; }
+            app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.dictIdx+1)+'/'+state.dictDeck.length+'</span>'+(state.dictState!=='idle'?'<button onclick="dictNext()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Câu tiếp →</button>':'')+'</div><div class="bg-white border border-slate-200 rounded-3xl p-5 text-center space-y-3"><div class="flex justify-center gap-2"><button onclick="speakDict()" class="px-4 h-10 rounded-xl bg-sky-600 text-white text-xs font-medium">♪ Nghe câu</button><button onclick="speakDict(0.72)" class="px-4 h-10 rounded-xl bg-slate-100 text-xs font-medium">Chậm 0.7x</button></div><p class="font-jp text-lg">'+esc(d.masked.before)+(state.dictState!=='idle'?'<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">'+esc(d.masked.blankText)+'</span>':'<span class="inline-block min-w-[60px] border-b-2 border-dashed border-teal-500 text-teal-600">（　）</span>')+esc(d.masked.after)+'</p><p class="text-sm text-slate-600">'+esc(d.vi)+'</p></div><input id="dictIn" value="'+esc(state.dictVal)+'" '+(state.dictState!=='idle'?'disabled':'')+' placeholder="Gõ Kanji hoặc Hiragana..." class="w-full h-12 px-4 rounded-2xl border border-slate-300 font-jp text-lg" />'+(state.dictState==='idle'?'<div class="grid grid-cols-2 gap-2"><button onclick="dictGiveUp()" class="h-11 rounded-xl bg-slate-100 text-sm font-medium">Xem đáp án</button><button onclick="dictCheck()" class="h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Kiểm tra</button></div>':'<div class="p-3.5 rounded-2xl border '+(state.dictState==='correct'?'bg-emerald-50 border-emerald-200':'bg-rose-50 border-rose-200')+' text-sm font-semibold">'+(state.dictState==='correct'?'Chính xác! ':'Đáp án: ')+esc(d.t.kanji)+' ('+esc(d.t.hira)+')</div>')+'</div>' + lsBar + subTabs;
           } else {
             const s = state.spkDeck[state.spkIdx]; if (!s) return;
             const sim = state.spkTranscript ? bigramSim(state.spkTranscript, s.jp) : 0;
-            app.innerHTML = subTabs + lsBar + '<div class="max-w-xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-4"><p class="font-jp text-xl font-semibold">'+esc(s.jp)+'</p><p class="text-sm text-slate-600">'+esc(s.vi)+'</p><div class="grid grid-cols-3 gap-2"><button onclick="speakSpk()" class="h-11 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">♪ Nghe mẫu</button><button onclick="spkToggleMic()" class="h-11 rounded-xl text-xs font-medium '+(state.spkListening?'bg-rose-600 text-white':'bg-amber-50 text-amber-800 border border-amber-200')+'">'+(state.spkListening?'Đang nghe...':'Nói (Mic)')+'</button><button onclick="spkNext()" class="h-11 rounded-xl bg-slate-100 text-xs font-medium">Câu sau →</button></div>'+(state.spkMsg?'<p class="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl">'+esc(state.spkMsg)+'</p>':'')+(state.spkTranscript?'<div class="p-3 rounded-xl border '+(sim>=70?'bg-emerald-50 border-emerald-200':'bg-amber-50 border-amber-200')+' text-left text-xs"><p class="font-semibold">Độ khớp: '+sim+'%</p><p class="font-jp text-sm mt-1">Nghe được: '+esc(state.spkTranscript)+'</p></div>':'')+'</div>';
+            app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.spkIdx+1)+'/'+state.spkDeck.length+'</span><div class="flex gap-1.5"><button onclick="spkPrev()" class="px-2.5 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Trước</button><button onclick="spkNext()" class="px-3 h-8 rounded-lg bg-slate-900 text-white font-semibold">Sau →</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-5 text-center space-y-4"><p class="font-jp text-xl font-semibold">'+esc(s.jp)+'</p><p class="text-sm text-slate-600">'+esc(s.vi)+'</p><div class="grid grid-cols-2 gap-2"><button onclick="speakSpk()" class="h-11 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">♪ Nghe mẫu</button><button onclick="spkToggleMic()" class="h-11 rounded-xl text-xs font-medium '+(state.spkListening?'bg-rose-600 text-white':'bg-amber-50 text-amber-800 border border-amber-200')+'">'+(state.spkListening?'Đang nghe...':'Nói (Mic)')+'</button></div>'+(state.spkMsg?'<p class="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl">'+esc(state.spkMsg)+'</p>':'')+(state.spkTranscript?'<div class="p-3 rounded-xl border '+(sim>=70?'bg-emerald-50 border-emerald-200':'bg-amber-50 border-amber-200')+' text-left text-xs"><p class="font-semibold">Độ khớp: '+sim+'%</p><p class="font-jp text-sm mt-1">Nghe được: '+esc(state.spkTranscript)+'</p></div>':'')+'</div></div>' + lsBar + subTabs;
           }
           return;
         }
         if (state.quizTab === 'speed') {
-          if (state.srPhase==='ready') app.innerHTML = subTabs + '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-7 text-center space-y-4"><h2 class="text-xl font-bold">Phản xạ Đúng / Sai 60 giây</h2><p class="text-sm text-slate-500">Kỷ lục: <strong class="text-amber-600">'+speedBest+'</strong></p><button onclick="srStart()" class="px-8 h-12 rounded-xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu</button></div>';
-          else if (state.srPhase==='done') app.innerHTML = subTabs + '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-7 text-center space-y-4"><h2 class="text-xl font-bold">Hết giờ! '+state.srScore+' câu đúng</h2><button onclick="srStart()" class="px-7 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>';
-          else app.innerHTML = subTabs + '<div class="max-w-lg mx-auto space-y-4"><div class="flex justify-between text-xs tabular-nums"><span class="font-bold">'+state.srTime+'s</span><span>Điểm: '+state.srScore+' · Streak: '+state.srStreak+'</span></div><div class="bg-white border border-slate-200 rounded-3xl p-8 text-center"><p class="font-jp text-4xl font-semibold">'+esc(state.srCard.t.kanji)+'</p><div class="w-12 h-px bg-slate-200 mx-auto my-5"></div><p class="text-lg font-medium">'+esc(state.srCard.shown)+'</p></div><div class="grid grid-cols-2 gap-3"><button onclick="srAnswer(false)" class="h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">✗ Sai</button><button onclick="srAnswer(true)" class="h-16 rounded-2xl bg-emerald-600 text-white font-semibold">✓ Đúng</button></div></div>';
+          if (state.srPhase==='ready') app.innerHTML = '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-7 text-center space-y-4"><h2 class="text-xl font-bold">Phản xạ Đúng / Sai 60 giây</h2><p class="text-sm text-slate-500">Kỷ lục: <strong class="text-amber-600">'+speedBest+'</strong></p><button onclick="srStart()" class="px-8 h-12 rounded-xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu</button></div>' + subTabs;
+          else if (state.srPhase==='done') app.innerHTML = '<div class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-7 text-center space-y-4"><h2 class="text-xl font-bold">Hết giờ! '+state.srScore+' câu đúng</h2><button onclick="srStart()" class="px-7 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>' + subTabs;
+          else app.innerHTML = '<div class="max-w-lg mx-auto space-y-3"><div class="flex justify-between text-xs tabular-nums px-1"><span class="font-bold">'+state.srTime+'s</span><span>Điểm: '+state.srScore+' · Streak: '+state.srStreak+'</span></div><div class="bg-white border border-slate-200 rounded-3xl p-7 text-center"><p class="font-jp text-4xl font-semibold">'+esc(state.srCard.t.kanji)+'</p><div class="w-12 h-px bg-slate-200 mx-auto my-4"></div><p class="text-lg font-medium">'+esc(state.srCard.shown)+'</p></div><div class="grid grid-cols-2 gap-3"><button onclick="srAnswer(false)" class="h-14 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">✗ Sai</button><button onclick="srAnswer(true)" class="h-14 rounded-2xl bg-emerald-600 text-white font-semibold">✓ Đúng</button></div></div>' + subTabs;
           return;
         }
         if (!state.quizQs.length) initQuiz();
         const dirs = [['jp-vi','Nhật→Việt'],['listen-vi','Nghe→Việt'],['vi-jp','Việt→Nhật'],['kanji-hira','Kanji→Hira'],['hira-kanji','Hira→Kanji']];
-        const dirBar = '<div class="flex gap-1 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl">' + dirs.map(([d,l]) => '<button onclick="quizSetDir(\\''+d+'\\')" class="h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap flex-1 '+(state.quizDir===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('') + '</div>';
-        if (state.quizIdx >= state.quizQs.length) { app.innerHTML = subTabs + '<div class="max-w-lg mx-auto space-y-3">'+dirBar+'<div class="bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-4"><h2 class="text-xl font-bold">Hoàn thành: '+state.quizScore+'/'+state.quizQs.length+'</h2><button onclick="quizRestart()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Làm bài mới</button></div></div>'; return; }
+        const dirBar = '<div class="flex gap-1 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl mt-3">' + dirs.map(([d,l]) => '<button onclick="quizSetDir(\\''+d+'\\')" class="h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap flex-1 '+(state.quizDir===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('') + '</div>';
+        if (state.quizIdx >= state.quizQs.length) { app.innerHTML = '<div class="max-w-lg mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-4"><h2 class="text-xl font-bold">Hoàn thành: '+state.quizScore+'/'+state.quizQs.length+'</h2><button onclick="quizRestart()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Làm bài mới</button></div>'+dirBar+'</div>' + subTabs; return; }
         const q = state.quizQs[state.quizIdx], isL = state.quizDir==='listen-vi';
         const prompt = isL||state.quizDir==='jp-vi'?q.t.kanji:state.quizDir==='vi-jp'?q.t.meaning:state.quizDir==='kanji-hira'?q.t.kanji:q.t.hira;
         const optTxt = (o) => isL||state.quizDir==='jp-vi'?o.meaning:state.quizDir==='vi-jp'?o.kanji+' ('+o.hira+')':state.quizDir==='kanji-hira'?o.hira:o.kanji;
-        app.innerHTML = subTabs + '<div class="max-w-xl mx-auto space-y-3.5">'+dirBar+'<div class="bg-white border border-slate-200 rounded-3xl p-7 text-center">'+(isL&&!state.quizPicked?'<button onclick="speakWordById(\\''+q.t.id+'\\')" class="px-5 h-11 rounded-xl bg-sky-600 text-white text-sm font-medium">♪ Nghe từ</button> <button onclick="speakWordById(\\''+q.t.id+'\\',0.72)" class="px-4 h-11 rounded-xl bg-slate-100 text-sm">0.7x</button>':'<p class="'+(state.quizDir==='vi-jp'?'text-2xl':'font-jp text-4xl')+' font-semibold">'+esc(prompt)+'</p><button onclick="speakWordById(\\''+q.t.id+'\\')" class="mt-4 px-4 h-9 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button>')+'</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">'+q.opts.map((o)=>{ let cls='bg-white border-slate-200'; if (state.quizPicked) cls=o.id===q.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.quizPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="quizAnswer(\\''+o.id+'\\')" class="min-h-[54px] px-4 rounded-2xl border text-left text-sm font-medium '+cls+'">'+esc(optTxt(o))+'</button>'; }).join('')+'</div>'+(state.quizPicked?'<button onclick="quizNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp</button>':'')+'</div>';
+        app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.quizIdx+1)+'/'+state.quizQs.length+' · Điểm: <strong>'+state.quizScore+'</strong> · Streak: '+state.quizStreak+'</span>'+(state.quizPicked?'<button onclick="quizNext()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Câu tiếp →</button>':'')+'</div><div class="bg-white border border-slate-200 rounded-3xl p-5 text-center">'+(isL&&!state.quizPicked?'<button onclick="speakWordById(\\''+q.t.id+'\\')" class="px-5 h-11 rounded-xl bg-sky-600 text-white text-sm font-medium">♪ Nghe từ</button> <button onclick="speakWordById(\\''+q.t.id+'\\',0.72)" class="px-4 h-11 rounded-xl bg-slate-100 text-sm">0.7x</button>':'<p class="'+(state.quizDir==='vi-jp'?'text-2xl':'font-jp text-4xl')+' font-semibold">'+esc(prompt)+'</p><button onclick="speakWordById(\\''+q.t.id+'\\')" class="mt-3 px-4 h-9 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button>')+'</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o)=>{ let cls='bg-white border-slate-200'; if (state.quizPicked) cls=o.id===q.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.quizPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="quizAnswer(\\''+o.id+'\\')" class="min-h-[48px] px-4 rounded-2xl border text-left text-sm font-medium '+cls+'">'+esc(optTxt(o))+'</button>'; }).join('')+'</div>'+dirBar+'</div>' + subTabs;
       } else if (state.mode === 'sentence') {
-        const subTabs = '<div class="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl mb-4"><button onclick="setSentenceTab(\\'build\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='build'?'bg-white text-slate-900':'text-slate-600')+'">Sắp xếp câu</button><button onclick="setSentenceTab(\\'cloze\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='cloze'?'bg-white text-slate-900':'text-slate-600')+'">Điền chỗ trống</button></div>';
+        const subTabs = '<div class="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl mt-4"><button onclick="setSentenceTab(\\'build\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='build'?'bg-white text-slate-900':'text-slate-600')+'">Sắp xếp câu</button><button onclick="setSentenceTab(\\'cloze\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='cloze'?'bg-white text-slate-900':'text-slate-600')+'">Điền chỗ trống</button></div>';
         if (state.sentenceTab === 'cloze') {
-          if (!state.clQs.length) initCloze(); const q = state.clQs[state.clIdx]; if (!q) { app.innerHTML = subTabs + '<div class="text-center p-8 text-sm text-slate-500">Hoàn thành hoặc không có câu phù hợp. <button onclick="clRestart()" class="underline">Làm lại</button></div>'; return; }
-          const styleBar = '<div class="flex justify-center gap-1 p-0.5 bg-slate-200/60 rounded-lg max-w-xs mx-auto mb-3 text-xs"><button onclick="clSetStyle(\\'mcq\\')" class="flex-1 h-8 rounded-md font-medium '+(state.clStyle==='mcq'?'bg-white text-teal-700':'text-slate-600')+'">4 đáp án</button><button onclick="clSetStyle(\\'type\\')" class="flex-1 h-8 rounded-md font-medium '+(state.clStyle==='type'?'bg-white text-teal-700':'text-slate-600')+'">Tự gõ (Kanji/Hira)</button></div>';
+          if (!state.clQs.length) initCloze(); const q = state.clQs[state.clIdx]; if (!q) { app.innerHTML = '<div class="text-center p-8 text-sm text-slate-500">Hoàn thành hoặc không có câu phù hợp. <button onclick="clRestart()" class="underline">Làm lại</button></div>' + subTabs; return; }
+          const styleBar = '<div class="flex flex-wrap items-center justify-center gap-2 mt-3"><div class="flex gap-1 p-0.5 bg-slate-200/60 rounded-lg flex-1 max-w-xs text-xs"><button onclick="clSetStyle(\\'mcq\\')" class="flex-1 h-8 rounded-md font-medium '+(state.clStyle==='mcq'?'bg-white text-teal-700':'text-slate-600')+'">4 đáp án</button><button onclick="clSetStyle(\\'type\\')" class="flex-1 h-8 rounded-md font-medium '+(state.clStyle==='type'?'bg-white text-teal-700':'text-slate-600')+'">Tự gõ</button></div><button onclick="clToggleVi()" class="h-8 px-2.5 rounded-lg border text-[11px] font-medium '+(state.clShowVi?'bg-white border-slate-200 text-slate-600':'bg-amber-50 border-amber-200 text-amber-800')+'">'+(state.clShowVi?'Ẩn nghĩa Việt':'Hiện nghĩa Việt')+'</button></div>';
           const ansDone = state.clStyle==='mcq' ? !!state.clPicked : state.clTypedState!=='idle';
           const blankHtml = ansDone ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">'+esc(q.ex.blankText)+'</span>' : '<span class="inline-block min-w-[60px] border-b-2 border-dashed border-teal-500 text-teal-600">（　）</span>';
           const bodyHtml = state.clStyle==='mcq'
-            ? '<div class="grid grid-cols-2 gap-2.5">'+q.opts.map((o)=>{ let c='bg-white border-slate-200'; if (state.clPicked) c=o.id===q.ex.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.clPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="clAnswer(\\''+o.id+'\\')" class="min-h-[56px] px-3 rounded-2xl border text-left font-jp text-lg '+c+'">'+esc(o.kanji)+'</button>'; }).join('')+'</div>'
+            ? '<div class="grid grid-cols-2 gap-2">'+q.opts.map((o)=>{ let c='bg-white border-slate-200'; if (state.clPicked) c=o.id===q.ex.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.clPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="clAnswer(\\''+o.id+'\\')" class="min-h-[50px] px-3 rounded-2xl border text-left font-jp text-lg '+c+'">'+esc(o.kanji)+'</button>'; }).join('')+'</div>'
             : '<input id="clIn" value="'+esc(state.clTyped)+'" '+(ansDone?'disabled':'')+' placeholder="Nhập Kanji hoặc Hiragana..." class="w-full h-12 px-4 rounded-2xl border border-slate-300 font-jp text-lg" />'+(!ansDone?'<button onclick="clCheckTyped()" class="w-full h-11 rounded-xl bg-teal-600 text-white text-sm font-medium mt-2">Kiểm tra</button>':'');
-          app.innerHTML = subTabs + '<div class="max-w-xl mx-auto space-y-3">'+styleBar+'<div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-3"><div class="flex justify-end"><button onclick="clToggleVi()" class="h-7 px-2.5 rounded-lg border text-[11px] font-medium '+(state.clShowVi?'bg-white border-slate-200 text-slate-600':'bg-amber-50 border-amber-200 text-amber-800')+'">'+(state.clShowVi?'Ẩn nghĩa Việt':'Hiện nghĩa Việt')+'</button></div><p class="font-jp text-xl">'+esc(q.ex.before)+blankHtml+esc(q.ex.after)+'</p>'+((state.clShowVi||ansDone)?'<p class="text-sm text-slate-600">'+esc(q.ex.vi)+'</p>':'<p class="text-xs italic text-slate-400">Đã ẩn nghĩa tiếng Việt — chọn theo ngữ cảnh câu</p>')+'</div>'+bodyHtml+(ansDone?'<button onclick="clNext()" class="w-full h-12 rounded-xl bg-slate-900 text-white text-sm font-medium">Câu tiếp</button>':'')+'</div>';
+          app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.clIdx+1)+'/'+state.clQs.length+' · Điểm: <strong>'+state.clScore+'</strong></span>'+(ansDone?'<button onclick="clNext()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Câu tiếp →</button>':'')+'</div><div class="bg-white border border-slate-200 rounded-3xl p-5 space-y-2.5"><p class="font-jp text-xl">'+esc(q.ex.before)+blankHtml+esc(q.ex.after)+'</p>'+((state.clShowVi||ansDone)?'<p class="text-sm text-slate-600">'+esc(q.ex.vi)+'</p>':'<p class="text-xs italic text-slate-400">Đã ẩn nghĩa tiếng Việt — chọn theo ngữ cảnh câu</p>')+'</div>'+bodyHtml+styleBar+'</div>' + subTabs;
           return;
         }
         if (!state.sbDeck.length) initSentence(); const cur = state.sbDeck[state.sbIdx]; if (!cur) return;
-        const diffBar = '<div class="flex justify-center gap-1 p-0.5 bg-slate-200/60 rounded-lg max-w-xs mx-auto mb-3 text-xs">'+[['easy','Dễ'],['medium','Vừa (+2 bẫy)'],['hard','Khó (+3 bẫy)']].map(([d,l])=>'<button onclick="sbSetDiff(\\''+d+'\\')" class="flex-1 h-8 rounded-md font-medium '+(state.sbDiff===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('')+'</div>';
-        app.innerHTML = subTabs + '<div class="max-w-2xl mx-auto space-y-3">'+diffBar+'<div class="bg-white border border-slate-200 rounded-3xl p-6 space-y-4"><div class="flex items-center justify-between gap-2"><p class="text-xs text-slate-400">Câu '+(state.sbIdx+1)+'/'+state.sbDeck.length+' · Cần '+cur.tokens.length+' thẻ</p><button onclick="sbToggleVi()" class="h-8 px-2.5 rounded-lg border text-xs font-medium '+(state.sbShowVi?'bg-white border-slate-200 text-slate-700':'bg-amber-50 border-amber-200 text-amber-800')+'">'+(state.sbShowVi?'Ẩn nghĩa Việt':'Hiện nghĩa Việt')+'</button></div>'+(state.sbShowVi?'<h2 class="text-lg font-semibold">'+esc(cur.vi)+'</h2>':'<p class="text-sm italic text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl px-3.5 py-2.5">Đã ẩn nghĩa tiếng Việt — tự sắp xếp theo cấu trúc tiếng Nhật</p>')+'<div class="min-h-[76px] p-3 rounded-2xl border-2 border-dashed flex flex-wrap gap-2 bg-slate-50">'+state.sbSel.map((t)=>'<button onclick="sbUnpick(\\''+t.uid+'\\')" class="px-3 h-10 rounded-xl border font-jp text-base '+((state.sbColorParticles&&t.p)?'bg-sky-50 border-sky-200 text-sky-800':'bg-white border-slate-200')+'">'+esc(t.text)+'</button>').join('')+'</div><div class="flex flex-wrap gap-2">'+state.sbBank.map((t)=>'<button onclick="sbPick(\\''+t.uid+'\\')" class="px-3 h-11 rounded-xl border font-jp text-base '+((state.sbColorParticles&&t.p)?'bg-sky-50 border-sky-200 text-sky-800':'bg-white border-slate-200')+'">'+esc(t.text)+'</button>').join('')+'</div>'+(state.sbState==='correct'?'<div class="p-3 rounded-xl bg-emerald-50 text-emerald-900 text-sm space-y-1"><p class="font-jp">'+esc(cur.jp)+'</p>'+(!state.sbShowVi?'<p class="text-xs text-emerald-800">'+esc(cur.vi)+'</p>':'')+'</div>':'')+(state.sbState==='wrong'?'<p class="text-xs text-rose-600">Chưa đúng thứ tự hoặc còn dính thẻ bẫy.</p>':'')+'<div class="grid grid-cols-2 gap-2">'+(state.sbState==='correct'?'<button onclick="sbNext()" class="h-11 rounded-xl bg-emerald-600 text-white text-sm font-medium col-span-2">Câu tiếp</button>':'<button onclick="sbShuffle()" class="h-11 rounded-xl bg-slate-100 text-sm font-medium">Trộn câu</button><button onclick="sbCheck()" class="h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Kiểm tra</button>')+'</div></div></div>';
+        const diffBar = '<div class="flex flex-wrap items-center justify-center gap-2 mt-3"><div class="flex gap-1 p-0.5 bg-slate-200/60 rounded-lg flex-1 max-w-xs text-xs">'+[['easy','Dễ'],['medium','Vừa (+2 bẫy)'],['hard','Khó (+3 bẫy)']].map(([d,l])=>'<button onclick="sbSetDiff(\\''+d+'\\')" class="flex-1 h-8 rounded-md font-medium '+(state.sbDiff===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('')+'</div><button onclick="sbToggleVi()" class="h-8 px-2.5 rounded-lg border text-[11px] font-medium '+(state.sbShowVi?'bg-white border-slate-200 text-slate-700':'bg-amber-50 border-amber-200 text-amber-800')+'">'+(state.sbShowVi?'Ẩn nghĩa Việt':'Hiện nghĩa Việt')+'</button></div>';
+        app.innerHTML = '<div class="max-w-2xl mx-auto space-y-2.5"><div class="flex items-center justify-between gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.sbIdx+1)+'/'+state.sbDeck.length+' · Cần '+cur.tokens.length+' thẻ</span><div class="flex gap-1.5"><button onclick="sbPrev()" class="px-2.5 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Trước</button><button onclick="sbNext()" class="px-3 h-8 rounded-lg font-semibold '+(state.sbState==='correct'?'bg-emerald-600 text-white':'bg-white border border-slate-200 text-slate-700')+'">'+(state.sbState==='correct'?'Câu tiếp →':'Sau →')+'</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-5 space-y-3.5">'+(state.sbShowVi?'<h2 class="text-lg font-semibold">'+esc(cur.vi)+'</h2>':'<p class="text-sm italic text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl px-3.5 py-2">Đã ẩn nghĩa tiếng Việt — tự sắp xếp theo cấu trúc tiếng Nhật</p>')+'<div class="min-h-[70px] p-3 rounded-2xl border-2 border-dashed flex flex-wrap gap-2 bg-slate-50">'+state.sbSel.map((t)=>'<button onclick="sbUnpick(\\''+t.uid+'\\')" class="px-3 h-10 rounded-xl border font-jp text-base '+((state.sbColorParticles&&t.p)?'bg-sky-50 border-sky-200 text-sky-800':'bg-white border-slate-200')+'">'+esc(t.text)+'</button>').join('')+'</div><div class="flex flex-wrap gap-2">'+state.sbBank.map((t)=>'<button onclick="sbPick(\\''+t.uid+'\\')" class="px-3 h-11 rounded-xl border font-jp text-base '+((state.sbColorParticles&&t.p)?'bg-sky-50 border-sky-200 text-sky-800':'bg-white border-slate-200')+'">'+esc(t.text)+'</button>').join('')+'</div>'+(state.sbState==='correct'?'<div class="p-3 rounded-xl bg-emerald-50 text-emerald-900 text-sm space-y-1"><p class="font-jp">'+esc(cur.jp)+'</p>'+(!state.sbShowVi?'<p class="text-xs text-emerald-800">'+esc(cur.vi)+'</p>':'')+'</div>':'')+(state.sbState==='wrong'?'<p class="text-xs text-rose-600">Chưa đúng thứ tự hoặc còn dính thẻ bẫy.</p>':'')+'<div class="grid grid-cols-2 gap-2">'+(state.sbState==='correct'?'<button onclick="sbNext()" class="h-11 rounded-xl bg-emerald-600 text-white text-sm font-medium col-span-2">Câu tiếp</button>':'<button onclick="sbShuffle()" class="h-11 rounded-xl bg-slate-100 text-sm font-medium">Trộn câu</button><button onclick="sbCheck()" class="h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Kiểm tra</button>')+'</div></div>'+diffBar+'</div>' + subTabs;
       } else if (state.mode === 'match') {
         if (!state.matchLeft.length) initMatch(); const done = state.matchDone.size === state.matchLeft.length;
-        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-4"><div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm tabular-nums"><span>Cặp: '+state.matchDone.size+'/6 · Lượt: '+state.matchMoves+'</span><button onclick="resetMatch()" class="px-3 h-9 rounded-lg bg-slate-100 text-xs font-medium">Đổi ván</button></div>'+(done?'<div class="bg-white border border-emerald-200 rounded-3xl p-8 text-center"><h2 class="text-xl font-bold mb-3">Hoàn thành!</h2><button onclick="resetMatch()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>':'<div class="grid grid-cols-2 gap-3"><div class="space-y-2">'+state.matchLeft.map((w)=>'<button onclick="tapMatchL(\\''+w.id+'\\')" class="w-full min-h-[64px] rounded-2xl border font-jp text-lg font-semibold '+(state.matchDone.has(w.id)?'bg-emerald-50 opacity-60':state.matchSelL===w.id?'bg-teal-50 border-teal-500':'bg-white border-slate-200')+'">'+esc(w.kanji)+'</button>').join('')+'</div><div class="space-y-2">'+state.matchRight.map((w)=>'<button onclick="tapMatchR(\\''+w.id+'\\')" class="w-full min-h-[64px] px-3 rounded-2xl border text-xs sm:text-sm font-medium '+(state.matchDone.has(w.id)?'bg-emerald-50 opacity-60':state.matchSelR===w.id?'bg-teal-50 border-teal-500':'bg-white border-slate-200')+'">'+esc(w.meaning)+'</button>').join('')+'</div></div>')+'</div>';
+        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-3">'+(done?'<div class="bg-white border border-emerald-200 rounded-3xl p-8 text-center"><h2 class="text-xl font-bold mb-3">Hoàn thành!</h2><button onclick="resetMatch()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Chơi lại</button></div>':'<div class="grid grid-cols-2 gap-2.5"><div class="space-y-2">'+state.matchLeft.map((w)=>'<button onclick="tapMatchL(\\''+w.id+'\\')" class="w-full min-h-[60px] rounded-2xl border font-jp text-lg font-semibold '+(state.matchDone.has(w.id)?'bg-emerald-50 opacity-60':state.matchSelL===w.id?'bg-teal-50 border-teal-500':'bg-white border-slate-200')+'">'+esc(w.kanji)+'</button>').join('')+'</div><div class="space-y-2">'+state.matchRight.map((w)=>'<button onclick="tapMatchR(\\''+w.id+'\\')" class="w-full min-h-[60px] px-3 rounded-2xl border text-xs sm:text-sm font-medium '+(state.matchDone.has(w.id)?'bg-emerald-50 opacity-60':state.matchSelR===w.id?'bg-teal-50 border-teal-500':'bg-white border-slate-200')+'">'+esc(w.meaning)+'</button>').join('')+'</div></div>')+'<div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-sm tabular-nums"><span>Cặp: '+state.matchDone.size+'/6 · Lượt: '+state.matchMoves+'</span><button onclick="resetMatch()" class="px-3 h-9 rounded-lg bg-slate-100 text-xs font-medium">Đổi ván</button></div></div>';
       } else if (state.mode === 'memory') {
         if (!state.memCards.length) initMemory(); const done = state.memDone.size === Math.floor(state.memCards.length/2);
-        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-4"><div class="flex gap-2 justify-between bg-white border border-slate-200 rounded-2xl p-3 text-xs"><div class="flex gap-1"><button onclick="memCfg(6,\\''+state.memMode+'\\')" class="px-2.5 h-8 rounded-lg '+(state.memCount===6?'bg-teal-600 text-white':'bg-slate-100')+'">6 cặp</button><button onclick="memCfg(8,\\''+state.memMode+'\\')" class="px-2.5 h-8 rounded-lg '+(state.memCount===8?'bg-teal-600 text-white':'bg-slate-100')+'">8 cặp</button></div><span>Lượt: '+state.memMoves+'</span></div>'+(done?'<div class="bg-white border border-emerald-200 rounded-3xl p-8 text-center"><h2 class="text-xl font-bold mb-3">Tìm đủ tất cả cặp thẻ!</h2><button onclick="memCfg('+state.memCount+',\\''+state.memMode+'\\')" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm">Chơi lại</button></div>':'<div class="grid gap-2.5 '+(state.memCount===6?'grid-cols-3 sm:grid-cols-4':'grid-cols-4')+'">'+state.memCards.map((c)=>{ const up=state.memDone.has(c.pid)||state.memFlip.includes(c.uid); return '<button onclick="memTap(\\''+c.uid+'\\')" class="aspect-[4/4.2] rounded-2xl border p-2 flex items-center justify-center text-center '+(up?'bg-white border-teal-300':'bg-teal-600 text-white')+'">'+(up?'<span class="'+(c.jp?'font-jp text-lg font-semibold':'text-xs')+'">'+esc(c.lbl)+'</span>':'<span class="font-jp">二</span>')+'</button>'; }).join('')+'</div>')+'</div>';
+        app.innerHTML = '<div class="max-w-3xl mx-auto space-y-3">'+(done?'<div class="bg-white border border-emerald-200 rounded-3xl p-8 text-center"><h2 class="text-xl font-bold mb-3">Tìm đủ tất cả cặp thẻ!</h2><button onclick="memCfg('+state.memCount+',\\''+state.memMode+'\\')" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm">Chơi lại</button></div>':'<div class="grid gap-2.5 '+(state.memCount===6?'grid-cols-3 sm:grid-cols-4':'grid-cols-4')+'">'+state.memCards.map((c)=>{ const up=state.memDone.has(c.pid)||state.memFlip.includes(c.uid); return '<button onclick="memTap(\\''+c.uid+'\\')" class="aspect-[4/4.2] rounded-2xl border p-2 flex items-center justify-center text-center '+(up?'bg-white border-teal-300':'bg-teal-600 text-white')+'">'+(up?'<span class="'+(c.jp?'font-jp text-lg font-semibold':'text-xs')+'">'+esc(c.lbl)+'</span>':'<span class="font-jp">二</span>')+'</button>'; }).join('')+'</div>')+'<div class="flex gap-2 justify-between items-center bg-white border border-slate-200 rounded-2xl p-2.5 text-xs"><div class="flex gap-1"><button onclick="memCfg(6,\\''+state.memMode+'\\')" class="px-2.5 h-8 rounded-lg '+(state.memCount===6?'bg-teal-600 text-white':'bg-slate-100')+'">6 cặp</button><button onclick="memCfg(8,\\''+state.memMode+'\\')" class="px-2.5 h-8 rounded-lg '+(state.memCount===8?'bg-teal-600 text-white':'bg-slate-100')+'">8 cặp</button></div><span>Lượt: '+state.memMoves+'</span></div></div>';
       } else {
         const visible = list.slice(0, state.listVisible), rem = Math.max(0, list.length - visible.length);
         app.innerHTML = '<div class="max-w-3xl mx-auto space-y-3"><button onclick="toggleReadAll()" class="h-11 px-4 rounded-xl text-sm font-medium '+(state.readingAll?'bg-rose-600 text-white':'bg-teal-600 text-white')+'">'+(state.readingAll?'⏸ Dừng đọc ('+state.readingIdx+'/'+list.length+')':'▶ Đọc cả danh sách ('+list.length+')')+'</button><div class="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">'+visible.map((w,i)=>'<div id="row-'+w.id+'" class="px-4 py-3 flex items-center justify-between gap-3 '+(state.readingId===w.id?'bg-teal-50':'')+'"><div><p><span class="text-xs text-slate-400 mr-2">'+(i+1)+'</span><span class="font-jp text-lg font-semibold">'+esc(w.kanji)+'</span> <span class="font-jp text-xs text-slate-500">'+esc(w.hira)+'</span></p><p class="text-sm text-slate-700">'+esc(w.meaning)+'</p></div><div class="flex gap-1 shrink-0"><button onclick="speakWordById(\\''+w.id+'\\')" class="w-9 h-9 rounded-lg bg-sky-50 text-sky-700 text-xs">♪</button><button onclick="toggleHard(\\''+w.id+'\\')" class="w-9 h-9 rounded-lg '+(hardSet.has(w.id)?'bg-amber-50 text-amber-500':'text-slate-300')+'">★</button><button onclick="toggleMaster(\\''+w.id+'\\')" class="w-9 h-9 rounded-lg '+(masteredSet.has(w.id)?'bg-emerald-50 text-emerald-600':'text-slate-300')+'">✓</button></div></div>').join('')+'</div>'+(rem>0?'<div class="flex gap-2 justify-center"><button onclick="listMore()" class="h-11 px-4 rounded-xl bg-white border border-slate-200 text-sm">Xem thêm '+Math.min(LIST_PAGE_SIZE,rem)+'</button><button onclick="listAll()" class="h-11 px-4 rounded-xl bg-slate-100 text-sm">Hiện tất cả</button></div>':'')+'</div>';
@@ -752,9 +844,9 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     document.getElementById('toggleFilterBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
     document.getElementById('brandBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
     document.getElementById('searchInput').oninput = (e) => { state.query = e.target.value; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
-    document.getElementById('chapterSelect').onchange = (e) => { state.chapter = e.target.value === 'all' ? 'all' : Number(e.target.value); state.lesson = 'all'; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
-    document.getElementById('lessonSelect').onchange = (e) => { state.lesson = e.target.value === 'all' ? 'all' : Number(e.target.value); state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
-    document.getElementById('backupFile').onchange = async (e) => {
+    document.getElementById('chapterSelect').onchange = (e) => { state.chapter = e.target.value === 'all' ? 'all' : Number(e.target.value); if (!state.multiLesson) state.lesson = 'all'; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
+    const backupFileEl = document.getElementById('backupFile');
+    if (backupFileEl) backupFileEl.onchange = async (e) => {
       const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
       const msg = document.getElementById('backupMsg');
       try {

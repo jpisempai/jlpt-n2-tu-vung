@@ -87,6 +87,8 @@ export default function App() {
 
   const [selectedChapter, setSelectedChapter] = useState<number | 'all'>('all');
   const [selectedLesson, setSelectedLesson] = useState<number | 'all'>('all');
+  const [isMultiLessonMode, setIsMultiLessonMode] = useState(false);
+  const [selectedLessons, setSelectedLessons] = useState<number[]>([]);
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -321,15 +323,25 @@ export default function App() {
     );
   }, [vocabList]);
 
+  const selectedLessonsSet = useMemo(() => new Set(selectedLessons), [selectedLessons]);
+
   const filteredWords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return vocabList.filter((item) => {
       const chId = item.chapter ?? item.lesson;
-      if (selectedChapter !== 'all' && chId !== selectedChapter) {
-        return false;
-      }
-      if (selectedLesson !== 'all' && item.lesson !== selectedLesson) {
-        return false;
+      if (isMultiLessonMode) {
+        if (selectedLessonsSet.size > 0) {
+          if (!selectedLessonsSet.has(item.lesson)) return false;
+        } else if (selectedChapter !== 'all' && chId !== selectedChapter) {
+          return false;
+        }
+      } else {
+        if (selectedChapter !== 'all' && chId !== selectedChapter) {
+          return false;
+        }
+        if (selectedLesson !== 'all' && item.lesson !== selectedLesson) {
+          return false;
+        }
       }
       if (filterStatus === 'due' && !isWordDue(srsMap[item.id])) {
         return false;
@@ -370,6 +382,8 @@ export default function App() {
     vocabList,
     selectedChapter,
     selectedLesson,
+    isMultiLessonMode,
+    selectedLessonsSet,
     filterStatus,
     searchQuery,
     hardSet,
@@ -409,17 +423,54 @@ export default function App() {
   const hasActiveFilters =
     selectedChapter !== 'all' ||
     selectedLesson !== 'all' ||
+    (isMultiLessonMode && selectedLessons.length > 0) ||
     filterStatus !== 'all' ||
     searchQuery.trim().length > 0;
 
   const handleChapterChange = (chapter: number | 'all') => {
     setSelectedChapter(chapter);
-    setSelectedLesson('all');
+    if (!isMultiLessonMode) {
+      setSelectedLesson('all');
+    }
+  };
+
+  const handleToggleMultiLessonMode = () => {
+    setIsMultiLessonMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setSelectedLessons(selectedLesson !== 'all' ? [selectedLesson] : []);
+      } else {
+        setSelectedLesson(selectedLessons.length === 1 ? selectedLessons[0] : 'all');
+        setSelectedLessons([]);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleLessonInMix = (lessonId: number) => {
+    setSelectedLessons((prev) =>
+      prev.includes(lessonId) ? prev.filter((id) => id !== lessonId) : [...prev, lessonId]
+    );
+  };
+
+  const handleSelectAllLessonsInChapter = () => {
+    const idsInChapter = (
+      selectedChapter === 'all'
+        ? availableLessons
+        : availableLessons.filter((l) => l.chapter === selectedChapter)
+    ).map((l) => l.id);
+    setSelectedLessons((prev) => Array.from(new Set([...prev, ...idsInChapter])));
+  };
+
+  const handleClearSelectedLessons = () => {
+    setSelectedLessons([]);
   };
 
   const handleResetFilters = () => {
     setSelectedChapter('all');
     setSelectedLesson('all');
+    setIsMultiLessonMode(false);
+    setSelectedLessons([]);
     setFilterStatus('all');
     setSearchQuery('');
   };
@@ -440,6 +491,8 @@ export default function App() {
     }
     setSelectedChapter('all');
     setSelectedLesson('all');
+    setIsMultiLessonMode(false);
+    setSelectedLessons([]);
     setFilterStatus('all');
     setSearchQuery('');
   };
@@ -464,17 +517,35 @@ export default function App() {
       ? null
       : availableChapters.find((c) => c.id === selectedChapter) ?? null;
 
-  const activeLessonLabel = activeLessonObj
-    ? `${activeLessonObj.chapter === 13 ? '' : `C${activeLessonObj.chapter} · `}${
-        activeLessonObj.lessonNum === 6
-          ? activeLessonObj.title
-          : `Bài ${activeLessonObj.lessonNum}: ${activeLessonObj.title}`
-      }`
-    : activeChapterObj
-    ? activeChapterObj.id === 13
-      ? activeChapterObj.title
-      : `Chương ${activeChapterObj.id}: ${activeChapterObj.title}`
-    : `Tất cả ${availableChapters.length} chương`;
+  const activeLessonLabel =
+    isMultiLessonMode && selectedLessons.length > 0
+      ? (() => {
+          const picked = selectedLessons
+            .map((id) => availableLessons.find((l) => l.id === id))
+            .filter((l): l is NonNullable<typeof l> => Boolean(l));
+          if (picked.length === 1) {
+            const l = picked[0];
+            return `${l.chapter === 13 ? '' : `C${l.chapter} · `}${
+              l.lessonNum === 6 ? l.title : `Bài ${l.lessonNum}: ${l.title}`
+            }`;
+          }
+          const shortNames = picked
+            .slice(0, 3)
+            .map((l) => `${l.chapter === 13 ? 'BS' : `C${l.chapter}`}${l.lessonNum === 6 ? '' : `·B${l.lessonNum}`}`)
+            .join(', ');
+          return `Hỗn hợp ${picked.length} bài (${shortNames}${picked.length > 3 ? ', ...' : ''})`;
+        })()
+      : activeLessonObj
+      ? `${activeLessonObj.chapter === 13 ? '' : `C${activeLessonObj.chapter} · `}${
+          activeLessonObj.lessonNum === 6
+            ? activeLessonObj.title
+            : `Bài ${activeLessonObj.lessonNum}: ${activeLessonObj.title}`
+        }`
+      : activeChapterObj
+      ? activeChapterObj.id === 13
+        ? activeChapterObj.title
+        : `Chương ${activeChapterObj.id}: ${activeChapterObj.title}`
+      : `Tất cả ${availableChapters.length} chương`;
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#F6FAFB]">
@@ -488,6 +559,12 @@ export default function App() {
         availableChapters={availableChapters}
         selectedLesson={selectedLesson}
         onLessonChange={setSelectedLesson}
+        isMultiLessonMode={isMultiLessonMode}
+        onToggleMultiLessonMode={handleToggleMultiLessonMode}
+        selectedLessons={selectedLessons}
+        onToggleLessonInMix={handleToggleLessonInMix}
+        onSelectAllLessonsInChapter={handleSelectAllLessonsInChapter}
+        onClearSelectedLessons={handleClearSelectedLessons}
         availableLessons={availableLessons}
         filterStatus={filterStatus}
         onFilterStatusChange={setFilterStatus}
@@ -501,6 +578,7 @@ export default function App() {
         onDailyGoalChange={handleDailyGoalChange}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
+        showAdminTools={false}
         onOpenImport={() => setIsImportOpen(true)}
         onExportHtml={() => downloadStandaloneHtml(vocabList)}
         onExportBackup={handleExportBackup}
@@ -508,9 +586,9 @@ export default function App() {
         backupMessage={backupMessage}
       />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2.5 pb-24">
         {/* Daily goal / SRS / Error Notebook compact strip */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-2 text-xs">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-1.5 text-xs">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1 font-semibold text-amber-600 whitespace-nowrap tabular-nums">
               <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
@@ -572,13 +650,13 @@ export default function App() {
 
         {/* Transient SRS / Error Notebook graduation feedback */}
         {notice && (
-          <div className="mb-3 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium text-center animate-gentle-in">
+          <div className="mb-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium text-center animate-gentle-in">
             {notice}
           </div>
         )}
 
         {/* Quiet context subtitle */}
-        <div className="mb-3.5 flex items-center justify-between gap-2 text-xs text-slate-500">
+        <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
           <p className="truncate">
             <span className="font-medium text-slate-700">{activeLessonLabel}</span>
             <span aria-hidden="true" className="mx-1.5">·</span>
@@ -624,65 +702,6 @@ export default function App() {
 
           {activeMode === 'quiz' && (
             <div className="space-y-4">
-              <div className="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setQuizTab('mcq');
-                  }}
-                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    quizTab === 'mcq'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Trắc nghiệm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setQuizTab('mock');
-                  }}
-                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    quizTab === 'mock'
-                      ? 'bg-white text-teal-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Đề JLPT
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setQuizTab('listen-speak');
-                  }}
-                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    quizTab === 'listen-speak'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Nghe & Nói
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setQuizTab('speedrun');
-                  }}
-                  className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    quizTab === 'speedrun'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Phản xạ
-                </button>
-              </div>
-
               {quizTab === 'mcq' ? (
                 <QuizMode
                   words={filteredWords}
@@ -716,6 +735,74 @@ export default function App() {
                   onResetFilters={handleResetFilters}
                 />
               )}
+
+              <div className="pt-2 border-t border-slate-200/70">
+                <p className="text-[11px] font-medium text-slate-400 text-center mb-1.5">
+                  Chế độ luyện tập
+                </p>
+                <div className="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setQuizTab('mcq');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      quizTab === 'mcq'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Trắc nghiệm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setQuizTab('mock');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      quizTab === 'mock'
+                        ? 'bg-white text-teal-700 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Đề JLPT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setQuizTab('listen-speak');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      quizTab === 'listen-speak'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Nghe & Nói
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setQuizTab('speedrun');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      quizTab === 'speedrun'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Phản xạ
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -729,37 +816,6 @@ export default function App() {
 
           {activeMode === 'sentence' && (
             <div className="space-y-4">
-              <div className="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setSentenceTab('build');
-                  }}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    sentenceTab === 'build'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Sắp xếp câu
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking();
-                    setSentenceTab('cloze');
-                  }}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    sentenceTab === 'cloze'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Điền chỗ trống
-                </button>
-              </div>
-
               {sentenceTab === 'build' ? (
                 <SentenceBuilderMode
                   words={filteredWords}
@@ -776,6 +832,44 @@ export default function App() {
                   onResetFilters={handleResetFilters}
                 />
               )}
+
+              <div className="pt-2 border-t border-slate-200/70">
+                <p className="text-[11px] font-medium text-slate-400 text-center mb-1.5">
+                  Dạng bài câu
+                </p>
+                <div className="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setSentenceTab('build');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      sentenceTab === 'build'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Sắp xếp câu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setSentenceTab('cloze');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      sentenceTab === 'cloze'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Điền chỗ trống
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

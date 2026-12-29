@@ -366,126 +366,50 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   const hiraHint = exercise.target.hira || exercise.target.kanji;
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
-      {/* Answer style switcher (Chọn đáp án vs Tự gõ Kanji/Hira) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center p-0.5 bg-slate-200/65 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setInputStyle('mcq')}
-            className={`min-h-[32px] px-3 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
-              inputStyle === 'mcq' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Chọn 4 đáp án
-          </button>
-          <button
-            type="button"
-            onClick={() => setInputStyle('type')}
-            className={`min-h-[32px] px-3 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-              inputStyle === 'type' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            <Keyboard className="w-3.5 h-3.5" />
-            <span>Tự gõ (Kanji/Hira)</span>
-          </button>
-        </div>
+    <div className="max-w-xl mx-auto space-y-3">
+      {/* Slim top stats & inline Next button */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[36px]">
+          <div className="flex items-center gap-2 tabular-nums">
+            <span className="font-semibold text-slate-900">
+              Câu {qIndex + 1}/{questions.length}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Điểm: {score}</span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+              <Flame className="w-3.5 h-3.5" />
+              {streak}
+            </span>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setIncludeExtras((v) => !v)}
-          className={`min-h-[32px] px-2.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
-            includeExtras
-              ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
-              : 'bg-white border border-slate-200 text-slate-600'
-          }`}
-        >
-          Ví dụ phụ
-        </button>
-      </div>
-
-      {/* Compact stats & settings row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <div className="flex items-center gap-2.5 tabular-nums">
-          <span className="font-semibold text-slate-900">
-            Câu {qIndex + 1}/{questions.length}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>Điểm: {score}</span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
-            <Flame className="w-3.5 h-3.5" />
-            {streak}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {allExercises.length > 10 && (
-            <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
-              {SESSION_SIZES.map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  onClick={() => setSessionSize(s.value)}
-                  className={`min-h-[28px] px-2 rounded-md text-[11px] font-medium tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
-                    sessionSize === s.value
-                      ? 'bg-white text-teal-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {inputStyle === 'mcq' && (
+          {isAnswered && (
             <button
               type="button"
-              onClick={() => setShowOptionHira((v) => !v)}
-              className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                showOptionHira
-                  ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
-                  : 'bg-white border border-slate-200 text-slate-600'
-              }`}
+              onClick={handleNext}
+              className="min-h-[34px] px-3.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1 shrink-0 cursor-pointer animate-gentle-in"
             >
-              Kèm Hira
+              <span>{qIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => setShowViMeaning((v) => !v)}
-            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-              showViMeaning
-                ? 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                : 'bg-amber-50 border border-amber-200/80 text-amber-800'
-            }`}
-          >
-            {showViMeaning ? (
-              <Eye className="w-3.5 h-3.5" />
-            ) : (
-              <EyeOff className="w-3.5 h-3.5" />
-            )}
-            <span>Nghĩa Việt</span>
-          </button>
         </div>
-      </div>
 
-      <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
-        <div
-          className="h-full bg-teal-500 rounded-full transition-all duration-300"
-          style={{ width: `${progressPct}%` }}
-        />
+        <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-teal-500 rounded-full transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
       </div>
 
       {/* Sentence Prompt Card */}
-      <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-7 shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-4">
+      <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-slate-400">
             {reviewingWrong ? 'Ôn câu sai · ' : ''}
             {inputStyle === 'type'
-              ? 'Gõ từ còn thiếu (chấp nhận cả Kanji & Hiragana)'
+              ? 'Gõ từ còn thiếu (chấp nhận Kanji & Hiragana)'
               : 'Chọn từ phù hợp điền vào chỗ trống'}
             {exercise.isExtra ? ' · Ví dụ phụ' : ''}
           </span>
@@ -493,7 +417,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
             type="button"
             onClick={() => onToggleHard(exercise.target.id)}
             aria-label="Đánh dấu từ khó"
-            className={`min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+            className={`min-w-[34px] min-h-[34px] rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
               hardSet.has(exercise.target.id)
                 ? 'bg-amber-50 text-amber-500'
                 : 'text-slate-300 hover:text-amber-500 hover:bg-slate-50'
@@ -532,11 +456,11 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
           </p>
         )}
 
-        <div className="pt-3 border-t border-slate-100 flex items-start justify-between gap-3">
+        <div className="pt-2.5 border-t border-slate-100 flex items-start justify-between gap-3">
           {showViMeaning || isAnswered ? (
             <p className="text-sm text-slate-600 leading-relaxed">{exercise.vi}</p>
           ) : (
-            <p className="text-sm italic text-slate-400 leading-relaxed">
+            <p className="text-xs italic text-slate-400 leading-relaxed">
               Đã ẩn nghĩa tiếng Việt — chọn từ dựa vào ngữ cảnh câu
             </p>
           )}
@@ -545,7 +469,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
               type="button"
               onClick={() => speakJapanese(exercise.jp)}
               aria-label="Nghe cả câu"
-              className="min-w-[40px] min-h-[40px] rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 flex items-center justify-center shrink-0 cursor-pointer"
+              className="min-w-[38px] min-h-[38px] rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 flex items-center justify-center shrink-0 cursor-pointer"
             >
               <Volume2 className="w-4 h-4" />
             </button>
@@ -578,7 +502,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
                 type="button"
                 disabled={isAnswered}
                 onClick={() => handleSelectOption(opt)}
-                className={`min-h-[60px] px-3.5 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
+                className={`min-h-[56px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
               >
                 <div className="min-w-0">
                   <p className="font-jp text-lg font-medium leading-snug truncate">
@@ -645,30 +569,111 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
       {/* Feedback */}
       {isAnswered && (
         <div
-          className={`rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-gentle-in border ${
+          className={`rounded-2xl p-3.5 animate-gentle-in border ${
             isCorrect
               ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
               : 'bg-rose-50/80 border-rose-200 text-rose-900'
           }`}
         >
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">
-              {isCorrect ? 'Chính xác!' : 'Chưa đúng rồi'}
-              <span className="font-normal text-slate-700 ml-2">
-                {exercise.target.kanji} ({exercise.target.hira}) — {exercise.target.meaning}
-              </span>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleNext}
-            className="min-h-[44px] px-4 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <span>{qIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <p className="text-sm font-semibold">
+            {isCorrect ? 'Chính xác!' : 'Chưa đúng rồi'}
+            <span className="font-normal text-slate-700 ml-2">
+              {exercise.target.kanji} ({exercise.target.hira}) — {exercise.target.meaning}
+            </span>
+          </p>
         </div>
       )}
+
+      {/* Controls moved below playable content */}
+      <div className="pt-2 space-y-2.5 border-t border-slate-200/60">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+          <div className="flex items-center p-0.5 bg-slate-200/65 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setInputStyle('mcq')}
+              className={`min-h-[32px] px-3 rounded-md font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                inputStyle === 'mcq' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Chọn 4 đáp án
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputStyle('type')}
+              className={`min-h-[32px] px-3 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                inputStyle === 'type' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              <Keyboard className="w-3.5 h-3.5" />
+              <span>Tự gõ</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowViMeaning((v) => !v)}
+            className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              showViMeaning
+                ? 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                : 'bg-amber-50 border border-amber-200/80 text-amber-800'
+            }`}
+          >
+            {showViMeaning ? (
+              <Eye className="w-3.5 h-3.5" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+            <span>Nghĩa Việt</span>
+          </button>
+
+          {inputStyle === 'mcq' && (
+            <button
+              type="button"
+              onClick={() => setShowOptionHira((v) => !v)}
+              className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                showOptionHira
+                  ? 'bg-sky-50 text-sky-700 border border-sky-200/80'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              Kèm Hira
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIncludeExtras((v) => !v)}
+            className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              includeExtras
+                ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            Ví dụ phụ
+          </button>
+        </div>
+
+        {allExercises.length > 10 && (
+          <div className="flex justify-center">
+            <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
+              {SESSION_SIZES.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => setSessionSize(s.value)}
+                  className={`min-h-[28px] px-2.5 rounded-md text-[11px] font-medium tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
+                    sessionSize === s.value
+                      ? 'bg-white text-teal-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {s.label} câu
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

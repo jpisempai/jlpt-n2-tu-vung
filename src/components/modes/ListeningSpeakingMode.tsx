@@ -461,59 +461,103 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
       : null;
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
-      {/* Sub-activity selector */}
-      <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/65 rounded-xl text-xs">
-        {[
-          { id: 'sentence-mcq' as SubActivity, label: 'Nghe câu', icon: Headphones },
-          { id: 'dictation' as SubActivity, label: 'Chép từ', icon: Keyboard },
-          { id: 'speaking' as SubActivity, label: 'Shadowing', icon: Mic },
-        ].map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setActivity(id)}
-            className={`min-h-[38px] px-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-              activity === id
-                ? 'bg-white text-teal-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Extra example toggle */}
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-        <span className="tabular-nums">
-          {activity === 'sentence-mcq' && !mcqDone && curMcq
-            ? `Câu ${mcqIdx + 1}/${mcqQs.length} · Điểm: ${mcqScore}`
-            : activity === 'dictation' && curDict
-            ? `Câu ${dictIdx + 1}/${dictDeck.length} · Chấp nhận Kanji & Hira`
-            : curSpeak
-            ? `Câu ${speakIdx + 1}/${speakDeck.length}`
-            : ''}
-        </span>
-        <div className="flex items-center gap-2">
+    <div className="max-w-xl mx-auto space-y-3">
+      {/* Slim top stats & inline Next/Prev buttons */}
+      <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[36px]">
+        <div className="flex items-center gap-2 tabular-nums">
+          <span className="font-semibold text-slate-900">
+            {activity === 'sentence-mcq' && !mcqDone && curMcq
+              ? `Câu ${mcqIdx + 1}/${mcqQs.length}`
+              : activity === 'dictation' && curDict
+              ? `Câu ${dictIdx + 1}/${dictDeck.length}`
+              : curSpeak
+              ? `Câu ${speakIdx + 1}/${speakDeck.length}`
+              : ''}
+          </span>
           {activity === 'sentence-mcq' && !mcqDone && (
-            <span className="inline-flex items-center gap-1 text-amber-600 font-medium tabular-nums">
-              <Flame className="w-3.5 h-3.5" />
-              {mcqStreak}
-            </span>
+            <>
+              <span aria-hidden="true">·</span>
+              <span>Điểm: {mcqScore}</span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+                <Flame className="w-3.5 h-3.5" />
+                {mcqStreak}
+              </span>
+            </>
           )}
-          <button
-            type="button"
-            onClick={() => setIncludeExtras((v) => !v)}
-            className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-              includeExtras
-                ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
-                : 'bg-white border border-slate-200 text-slate-600'
-            }`}
-          >
-            Ví dụ phụ
-          </button>
+          {activity === 'dictation' && (
+            <span className="text-slate-400 hidden sm:inline">· Kanji/Hira</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {activity === 'sentence-mcq' && !mcqDone && mcqPicked && (
+            <button
+              type="button"
+              onClick={() => {
+                if (mcqIdx + 1 >= mcqQs.length) setMcqDone(true);
+                else {
+                  setMcqIdx((i) => i + 1);
+                  setMcqPicked(null);
+                }
+              }}
+              className="min-h-[34px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer animate-gentle-in"
+            >
+              <span>{mcqIdx + 1 >= mcqQs.length ? 'Xem kết quả' : 'Câu tiếp'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {activity === 'dictation' && dictState !== 'idle' && (
+            <button
+              type="button"
+              onClick={() => {
+                setDictIdx((i) => (i + 1) % dictDeck.length);
+                setDictInput('');
+                setDictState('idle');
+                setDictHint(0);
+              }}
+              className="min-h-[34px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer animate-gentle-in"
+            >
+              <span>Câu tiếp</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {activity === 'speaking' && curSpeak && (
+            <>
+              <button
+                type="button"
+                aria-label="Câu trước"
+                onClick={() => {
+                  stopShadowLoop();
+                  stopMic();
+                  cleanupRecording();
+                  setMicTranscript('');
+                  setSpeakIdx((i) => (i - 1 + speakDeck.length) % speakDeck.length);
+                }}
+                className="min-h-[34px] px-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-0.5 cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Trước</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Câu sau"
+                onClick={() => {
+                  stopShadowLoop();
+                  stopMic();
+                  cleanupRecording();
+                  setMicTranscript('');
+                  setSpeakIdx((i) => (i + 1) % speakDeck.length);
+                }}
+                className="min-h-[34px] px-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-0.5 cursor-pointer"
+              >
+                <span>Sau</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -540,55 +584,29 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
             </button>
           </div>
         ) : curMcq ? (
-          <div className="space-y-4">
-            {/* Switch between Vietnamese meaning vs Japanese sentence minimal-pair traps */}
-            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/60 rounded-xl max-w-sm mx-auto text-xs">
-              <button
-                type="button"
-                onClick={() => handleSwitchListenTarget('vi')}
-                className={`min-h-[34px] rounded-lg font-semibold transition-colors cursor-pointer ${
-                  listenTarget === 'vi'
-                    ? 'bg-white text-teal-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Chọn nghĩa Việt
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchListenTarget('jp')}
-                className={`min-h-[34px] rounded-lg font-semibold transition-colors cursor-pointer ${
-                  listenTarget === 'jp'
-                    ? 'bg-white text-teal-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Chọn câu tiếng Nhật
-              </button>
-            </div>
-
-            <div className="bg-white border border-slate-200/85 rounded-3xl p-6 sm:p-7 text-center shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-4">
+          <div className="space-y-3">
+            <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 text-center shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-3">
               <p className="text-xs font-medium text-slate-400">
                 {curMcq.mode === 'jp'
                   ? 'Nghe kỹ cả câu để phân biệt trợ từ, thì và phủ định'
-                  : 'Nghe kỹ cả câu — các đáp án chỉ khác nhau một chi tiết nhỏ'}
+                  : 'Nghe kỹ cả câu — các đáp án chỉ khác một chi tiết nhỏ'}
               </p>
 
               {!mcqPicked ? (
-                <div className="py-2 flex flex-col items-center gap-3.5">
+                <div className="py-1 flex flex-col items-center gap-3">
                   <button
                     type="button"
                     onClick={() => speakJapanese(curMcq.entry.jp)}
                     aria-label="Phát câu tiếng Nhật"
-                    className="w-20 h-20 rounded-full bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 active:scale-95 flex items-center justify-center transition-all cursor-pointer"
+                    className="w-18 h-18 rounded-full bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 active:scale-95 flex items-center justify-center transition-all cursor-pointer"
                   >
-                    <Volume2 className="w-9 h-9" />
+                    <Volume2 className="w-8 h-8" />
                   </button>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => speakJapanese(curMcq.entry.jp)}
-                      className="min-h-[40px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-[38px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                     >
                       <Volume2 className="w-4 h-4" />
                       <span>Nghe lại</span>
@@ -596,14 +614,14 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                     <button
                       type="button"
                       onClick={() => speakJapanese(curMcq.entry.jp, { rate: 0.72 })}
-                      className="min-h-[40px] px-4 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium cursor-pointer"
+                      className="min-h-[38px] px-3.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium cursor-pointer"
                     >
                       Chậm 0.7x
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2.5 animate-gentle-in">
+                <div className="space-y-2 animate-gentle-in">
                   <p className="font-jp text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed">
                     {curMcq.entry.jp}
                   </p>
@@ -618,11 +636,11 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                     <span className="font-jp">({curMcq.entry.target.hira})</span> —{' '}
                     {curMcq.entry.target.meaning}
                   </p>
-                  <div className="flex justify-center gap-2 pt-1">
+                  <div className="flex justify-center gap-2 pt-0.5">
                     <button
                       type="button"
                       onClick={() => speakJapanese(curMcq.entry.jp)}
-                      className="min-h-[38px] px-3.5 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-[36px] px-3.5 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Volume2 className="w-4 h-4" />
                       <span>Nghe lại</span>
@@ -632,7 +650,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-1 gap-2">
               {curMcq.options.map((opt) => {
                 const isOk = opt.isCorrect;
                 const isSel = opt.uid === mcqPicked;
@@ -662,7 +680,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                         curMcq.mode === 'jp' ? 'Nghe câu JP' : 'Nghe câu VI'
                       );
                     }}
-                    className={`min-h-[54px] px-4 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                    className={`min-h-[52px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
                   >
                     <div className="min-w-0 space-y-0.5">
                       <span
@@ -684,61 +702,19 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                 );
               })}
             </div>
-
-            {mcqPicked && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (mcqIdx + 1 >= mcqQs.length) setMcqDone(true);
-                  else {
-                    setMcqIdx((i) => i + 1);
-                    setMcqPicked(null);
-                  }
-                }}
-                className="w-full min-h-[48px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <span>{mcqIdx + 1 >= mcqQs.length ? 'Xem kết quả' : 'Câu tiếp theo'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
           </div>
         ) : null
       )}
 
       {/* ==================== 2. DICTATION (TYPING WORD) ==================== */}
       {activity === 'dictation' && curDict && curDict.masked && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setDictHideSentence((v) => !v)}
-              className={`min-h-[32px] px-2.5 rounded-lg font-medium cursor-pointer ${
-                dictHideSentence
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                  : 'bg-white border border-slate-200 text-slate-600'
-              }`}
-            >
-              {dictHideSentence ? 'Đang ẩn câu (Khó)' : 'Hiện khung câu'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDictShowVi((v) => !v)}
-              className={`min-h-[32px] px-2.5 rounded-lg font-medium cursor-pointer ${
-                dictShowVi
-                  ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
-                  : 'bg-white border border-slate-200 text-slate-600'
-              }`}
-            >
-              {dictShowVi ? 'Đang hiện nghĩa' : 'Ẩn nghĩa'}
-            </button>
-          </div>
-
-          <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-7 shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-4 text-center">
+        <div className="space-y-3">
+          <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-3.5 text-center">
             <div className="flex items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => speakJapanese(curDict.jp)}
-                className="min-h-[42px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" />
                 <span>Nghe câu</span>
@@ -746,7 +722,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
               <button
                 type="button"
                 onClick={() => speakJapanese(curDict.jp, { rate: 0.72 })}
-                className="min-h-[42px] px-4 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium cursor-pointer"
+                className="min-h-[40px] px-4 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium cursor-pointer"
               >
                 Chậm 0.7x
               </button>
@@ -775,7 +751,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
             )}
 
             {(dictShowVi || dictState !== 'idle') && (
-              <p className="text-sm text-slate-600 border-t border-slate-100 pt-3">
+              <p className="text-sm text-slate-600 border-t border-slate-100 pt-2.5">
                 {curDict.vi}
               </p>
             )}
@@ -846,7 +822,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
               </div>
             ) : (
               <div
-                className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                className={`rounded-2xl p-3.5 border ${
                   dictState === 'correct'
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                     : 'bg-rose-50 border-rose-200 text-rose-900'
@@ -858,19 +834,6 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                     {curDict.target.kanji} ({curDict.target.hira})
                   </span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDictIdx((i) => (i + 1) % dictDeck.length);
-                    setDictInput('');
-                    setDictState('idle');
-                    setDictHint(0);
-                  }}
-                  className="min-h-[42px] px-4 rounded-xl bg-slate-900 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <span>Câu tiếp</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
               </div>
             )}
           </form>
@@ -879,48 +842,9 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
 
       {/* ==================== 3. SHADOWING & SPEAKING ==================== */}
       {activity === 'speaking' && curSpeak && (
-        <div className="space-y-4">
-          {/* Speed & pause settings */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500">Tốc độ:</span>
-              <div className="flex p-0.5 bg-slate-100 rounded-lg">
-                {([0.75, 1, 1.15] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setShadowRate(r)}
-                    className={`min-h-[30px] px-2 rounded-md font-medium tabular-nums cursor-pointer ${
-                      shadowRate === r ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    {r}x
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500">Nghỉ nhại lại:</span>
-              <div className="flex p-0.5 bg-slate-100 rounded-lg">
-                {[3, 4, 5].map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => setShadowPauseSec(sec)}
-                    className={`min-h-[30px] px-2 rounded-md font-medium tabular-nums cursor-pointer ${
-                      shadowPauseSec === sec ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    {sec}s
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
+        <div className="space-y-3">
           {/* Sentence card */}
-          <div className="bg-white border border-slate-200/85 rounded-3xl p-6 space-y-4 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
+          <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 space-y-3.5 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
             {shadowRunning && (
               <p
                 className={`text-xs font-semibold ${
@@ -1067,23 +991,103 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
               </div>
             )}
           </div>
+        </div>
+      )}
 
-          {/* Nav */}
-          <div className="grid grid-cols-[1fr_auto_1fr] gap-2.5">
+      {/* ==================== CONTROLS MOVED BELOW PLAYABLE CONTENT ==================== */}
+      <div className="pt-2 space-y-2.5 border-t border-slate-200/60">
+        {activity === 'sentence-mcq' && !mcqDone && (
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/60 rounded-xl max-w-sm mx-auto text-xs">
             <button
               type="button"
-              onClick={() => {
-                stopShadowLoop();
-                stopMic();
-                cleanupRecording();
-                setMicTranscript('');
-                setSpeakIdx((i) => (i - 1 + speakDeck.length) % speakDeck.length);
-              }}
-              className="min-h-[44px] px-4 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium inline-flex items-center justify-center gap-1 cursor-pointer"
+              onClick={() => handleSwitchListenTarget('vi')}
+              className={`min-h-[34px] rounded-lg font-semibold transition-colors cursor-pointer ${
+                listenTarget === 'vi'
+                  ? 'bg-white text-teal-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Trước</span>
+              Chọn nghĩa Việt
             </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchListenTarget('jp')}
+              className={`min-h-[34px] rounded-lg font-semibold transition-colors cursor-pointer ${
+                listenTarget === 'jp'
+                  ? 'bg-white text-teal-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Chọn câu tiếng Nhật
+            </button>
+          </div>
+        )}
+
+        {activity === 'dictation' && (
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setDictHideSentence((v) => !v)}
+              className={`min-h-[32px] px-2.5 rounded-lg font-medium cursor-pointer ${
+                dictHideSentence
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              {dictHideSentence ? 'Đang ẩn câu (Khó)' : 'Hiện khung câu'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDictShowVi((v) => !v)}
+              className={`min-h-[32px] px-2.5 rounded-lg font-medium cursor-pointer ${
+                dictShowVi
+                  ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              {dictShowVi ? 'Đang hiện nghĩa' : 'Ẩn nghĩa'}
+            </button>
+          </div>
+        )}
+
+        {activity === 'speaking' && (
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-2.5 flex flex-wrap items-center justify-center gap-3 text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Tốc độ:</span>
+              <div className="flex p-0.5 bg-slate-100 rounded-lg">
+                {([0.75, 1, 1.15] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setShadowRate(r)}
+                    className={`min-h-[28px] px-2 rounded-md font-medium tabular-nums cursor-pointer ${
+                      shadowRate === r ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    {r}x
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Nghỉ:</span>
+              <div className="flex p-0.5 bg-slate-100 rounded-lg">
+                {[3, 4, 5].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setShadowPauseSec(sec)}
+                    className={`min-h-[28px] px-2 rounded-md font-medium tabular-nums cursor-pointer ${
+                      shadowPauseSec === sec ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -1094,28 +1098,51 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                 setSpeakDeck(shuffleArray(entries));
                 setSpeakIdx(0);
               }}
-              className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-[30px] px-2.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200/70 font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <Shuffle className="w-3.5 h-3.5" />
-              <span>Trộn câu</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopShadowLoop();
-                stopMic();
-                cleanupRecording();
-                setMicTranscript('');
-                setSpeakIdx((i) => (i + 1) % speakDeck.length);
-              }}
-              className="min-h-[44px] px-4 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium inline-flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <span>Sau</span>
-              <ChevronRight className="w-4 h-4" />
+              <span>Trộn</span>
             </button>
           </div>
+        )}
+
+        {/* Sub-activity selector + extra toggle */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 grid grid-cols-3 gap-1 p-1 bg-slate-200/65 rounded-xl text-xs">
+            {[
+              { id: 'sentence-mcq' as SubActivity, label: 'Nghe câu', icon: Headphones },
+              { id: 'dictation' as SubActivity, label: 'Chép từ', icon: Keyboard },
+              { id: 'speaking' as SubActivity, label: 'Shadowing', icon: Mic },
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActivity(id)}
+                className={`min-h-[36px] px-2 rounded-lg font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  activity === id
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIncludeExtras((v) => !v)}
+            className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              includeExtras
+                ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            Ví dụ phụ
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 };

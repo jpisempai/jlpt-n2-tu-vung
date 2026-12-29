@@ -66,9 +66,10 @@ function buildQuestions(
       if (!c || seen.has(c.id)) continue;
       seen.add(c.id);
       if (
-        !picked.some((p) => p.meaning === c.meaning || p.kanji === c.kanji) &&
+        !picked.some((p) => p.meaning === c.meaning || p.kanji === c.kanji || p.hira === c.hira) &&
         c.meaning !== target.meaning &&
-        c.kanji !== target.kanji
+        c.kanji !== target.kanji &&
+        c.hira !== target.hira
       ) {
         picked.push(c);
       }
@@ -322,85 +323,46 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const progressPct = ((qIndex + (isAnswered ? 1 : 0)) / questions.length) * 100;
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
-      {/* Direction selector (5 directions incl. Listening) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl">
-        {DIRECTIONS.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            onClick={() => setDirection(d.id)}
-            className={`min-h-[38px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 flex items-center justify-center gap-1 transition-colors cursor-pointer flex-1 ${
-              direction === d.id
-                ? 'bg-white text-teal-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {d.id === 'listen-vi' && <Headphones className="w-3.5 h-3.5 shrink-0" />}
-            <span>{d.label}</span>
-          </button>
-        ))}
-      </div>
+    <div className="max-w-xl mx-auto space-y-3">
+      {/* Slim top stats & inline Next button */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[36px]">
+          <div className="flex items-center gap-2 tabular-nums">
+            <span className="font-semibold text-slate-900">
+              Câu {qIndex + 1}/{questions.length}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Điểm: {score}</span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+              <Flame className="w-3.5 h-3.5" />
+              {streak}
+            </span>
+          </div>
 
-      {/* Session size & stats row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <div className="flex items-center gap-2.5 tabular-nums">
-          <span className="font-semibold text-slate-900">
-            Câu {qIndex + 1}/{questions.length}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>Điểm: {score}</span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
-            <Flame className="w-3.5 h-3.5" />
-            {streak}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {words.length > 10 && (
-            <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
-              {SESSION_SIZES.map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  onClick={() => setSessionSize(s.value)}
-                  className={`min-h-[28px] px-2 rounded-md text-[11px] font-medium tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
-                    sessionSize === s.value
-                      ? 'bg-white text-teal-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {!isListening && (
+          {isAnswered && (
             <button
               type="button"
-              onClick={() => setAutoSpeak((v) => !v)}
-              className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                autoSpeak ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'
-              }`}
+              onClick={handleNext}
+              className="min-h-[34px] px-3.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1 shrink-0 cursor-pointer animate-gentle-in"
             >
-              {autoSpeak ? 'Tự đọc: Bật' : 'Tự đọc: Tắt'}
+              <span>{qIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-      </div>
 
-      <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
-        <div
-          className="h-full bg-teal-500 rounded-full transition-all duration-300"
-          style={{ width: `${progressPct}%` }}
-        />
+        <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-teal-500 rounded-full transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
       </div>
 
       {/* Question Card */}
-      <div className="bg-white border border-slate-200/85 rounded-3xl p-6 sm:p-8 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
-        <div className="flex items-center justify-between gap-2 mb-4">
+      <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-7 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <span className="text-xs font-medium text-slate-400">
             {reviewingWrong ? 'Ôn câu sai · ' : ''}
             {prompt.label}
@@ -409,7 +371,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
             type="button"
             onClick={() => onToggleHard(currentQ.target.id)}
             aria-label="Đánh dấu từ khó"
-            className={`min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+            className={`min-w-[34px] min-h-[34px] rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
               hardSet.has(currentQ.target.id)
                 ? 'bg-amber-50 text-amber-500'
                 : 'text-slate-300 hover:text-amber-500 hover:bg-slate-50'
@@ -420,20 +382,20 @@ export const QuizMode: React.FC<QuizModeProps> = ({
         </div>
 
         {isListening && !isAnswered ? (
-          <div className="py-3 flex flex-col items-center gap-4">
+          <div className="py-2 flex flex-col items-center gap-3">
             <button
               type="button"
               onClick={() => speakJapanese(currentQ.target.kanji)}
               aria-label="Phát lại âm thanh"
-              className="w-20 h-20 rounded-full bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 active:scale-95 flex items-center justify-center transition-all cursor-pointer shadow-xs"
+              className="w-18 h-18 rounded-full bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 active:scale-95 flex items-center justify-center transition-all cursor-pointer shadow-xs"
             >
-              <Volume2 className="w-9 h-9" />
+              <Volume2 className="w-8 h-8" />
             </button>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => speakJapanese(currentQ.target.kanji)}
-                className="min-h-[40px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[38px] px-4 rounded-xl bg-sky-600 text-white hover:bg-sky-700 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" />
                 <span>Nghe lại</span>
@@ -441,9 +403,9 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               <button
                 type="button"
                 onClick={() => speakJapanese(currentQ.target.kanji, { rate: 0.72 })}
-                className="min-h-[40px] px-4 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium transition-colors cursor-pointer"
               >
-                Nghe chậm 0.7x
+                Chậm 0.7x
               </button>
             </div>
             <p className="text-xs text-slate-400">
@@ -462,7 +424,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
 
             {prompt.sub && (
               <p
-                className={`mt-2 text-sm text-slate-500 ${
+                className={`mt-1.5 text-sm text-slate-500 ${
                   prompt.isJp && (direction === 'jp-vi' || direction === 'listen-vi')
                     ? 'font-jp'
                     : ''
@@ -472,11 +434,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               </p>
             )}
 
-            <div className="mt-5 flex justify-center gap-2">
+            <div className="mt-4 flex justify-center gap-2">
               <button
                 type="button"
                 onClick={() => speakJapanese(currentQ.target.kanji)}
-                className="min-h-[40px] px-4 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[38px] px-4 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" />
                 <span>Nghe phát âm</span>
@@ -485,7 +447,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 <button
                   type="button"
                   onClick={() => speakJapanese(currentQ.target.kanji, { rate: 0.72 })}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium transition-colors cursor-pointer"
+                  className="min-h-[38px] px-3.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium transition-colors cursor-pointer"
                 >
                   0.7x
                 </button>
@@ -520,7 +482,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               type="button"
               disabled={isAnswered}
               onClick={() => handleSelectOption(opt)}
-              className={`min-h-[58px] px-4 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
+              className={`min-h-[54px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
             >
               <div className="min-w-0">
                 <p className={`font-medium leading-snug ${isJp ? 'font-jp text-lg' : 'text-sm sm:text-[15px]'}`}>
@@ -541,10 +503,10 @@ export const QuizMode: React.FC<QuizModeProps> = ({
         })}
       </div>
 
-      {/* Feedback & Next */}
+      {/* Feedback */}
       {isAnswered && (
         <div
-          className={`rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-gentle-in border ${
+          className={`rounded-2xl p-3.5 animate-gentle-in border ${
             isCorrect
               ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
               : 'bg-rose-50/80 border-rose-200 text-rose-900'
@@ -574,16 +536,62 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               </button>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleNext}
-            className="min-h-[44px] px-4 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-sm font-medium flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <span>{qIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       )}
+
+      {/* Controls moved below playable content */}
+      <div className="pt-2 space-y-2.5 border-t border-slate-200/60">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl">
+          {DIRECTIONS.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setDirection(d.id)}
+              className={`min-h-[36px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 flex items-center justify-center gap-1 transition-colors cursor-pointer flex-1 ${
+                direction === d.id
+                  ? 'bg-white text-teal-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {d.id === 'listen-vi' && <Headphones className="w-3.5 h-3.5 shrink-0" />}
+              <span>{d.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+          {words.length > 10 && (
+            <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
+              {SESSION_SIZES.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => setSessionSize(s.value)}
+                  className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
+                    sessionSize === s.value
+                      ? 'bg-white text-teal-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {s.label} câu
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!isListening && (
+            <button
+              type="button"
+              onClick={() => setAutoSpeak((v) => !v)}
+              className={`min-h-[32px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                autoSpeak ? 'bg-sky-50 text-sky-700 border border-sky-200/70' : 'bg-white border border-slate-200 text-slate-500'
+              }`}
+            >
+              {autoSpeak ? 'Tự đọc: Bật' : 'Tự đọc: Tắt'}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

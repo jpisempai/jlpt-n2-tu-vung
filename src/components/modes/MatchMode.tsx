@@ -118,52 +118,7 @@ export const MatchMode: React.FC<MatchModeProps> = ({
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
-      {/* Top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-4 py-3">
-        <div className="flex items-center gap-4 text-sm tabular-nums">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-            <Timer className="w-4 h-4 text-teal-600" />
-            {formatTime(seconds)}
-          </span>
-          <span className="text-slate-500">
-            Lượt: <strong className="text-slate-800">{moves}</strong>
-          </span>
-          <span className="text-slate-500">
-            Cặp: <strong className="text-emerald-700">{matchedIds.size}/{leftItems.length}</strong>
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowHira((v) => !v)}
-            className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
-              showHira
-                ? 'bg-sky-50 text-sky-700'
-                : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {showHira ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span>Hira</span>
-          </button>
-          <button
-            type="button"
-            onClick={setupRound}
-            className="min-h-[36px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Đổi ván</span>
-          </button>
-        </div>
-      </div>
-
-      {supplemented && (
-        <p className="text-xs text-slate-500 text-center">
-          Danh sách đang lọc ít hơn 6 từ nên trò chơi tự bổ sung từ ngân hàng N2 để đủ 6 cặp.
-        </p>
-      )}
-
+    <div className="max-w-3xl mx-auto space-y-3.5">
       {isCompleted ? (
         <div className="bg-white border border-emerald-200 rounded-3xl p-8 text-center animate-gentle-in">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3.5">
@@ -198,7 +153,7 @@ export const MatchMode: React.FC<MatchModeProps> = ({
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {/* Left Column: Japanese */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <p className="text-xs font-medium text-slate-500 text-center">Tiếng Nhật</p>
             {leftItems.map((item) => {
               const isMatched = matchedIds.has(item.id);
@@ -221,7 +176,7 @@ export const MatchMode: React.FC<MatchModeProps> = ({
                   type="button"
                   disabled={isMatched}
                   onClick={() => handleTapLeft(item)}
-                  className={`w-full min-h-[68px] sm:min-h-[72px] px-3 sm:px-4 py-2.5 rounded-2xl border flex flex-col items-center justify-center text-center transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`w-full min-h-[64px] sm:min-h-[70px] px-3 sm:px-4 py-2 rounded-2xl border flex flex-col items-center justify-center text-center transition-all cursor-pointer disabled:cursor-default ${cls}`}
                 >
                   <div className="flex items-center gap-1.5">
                     {isMatched && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
@@ -238,7 +193,7 @@ export const MatchMode: React.FC<MatchModeProps> = ({
           </div>
 
           {/* Right Column: Vietnamese */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <p className="text-xs font-medium text-slate-500 text-center">Nghĩa tiếng Việt</p>
             {rightItems.map((item) => {
               const isMatched = matchedIds.has(item.id);
@@ -261,7 +216,7 @@ export const MatchMode: React.FC<MatchModeProps> = ({
                   type="button"
                   disabled={isMatched}
                   onClick={() => handleTapRight(item)}
-                  className={`w-full min-h-[68px] sm:min-h-[72px] px-3 sm:px-4 py-2.5 rounded-2xl border flex items-center justify-center gap-1.5 text-center transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`w-full min-h-[64px] sm:min-h-[70px] px-3 sm:px-4 py-2 rounded-2xl border flex items-center justify-center gap-1.5 text-center transition-all cursor-pointer disabled:cursor-default ${cls}`}
                 >
                   {isMatched && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
                   <span className="text-xs sm:text-sm font-medium leading-snug">
@@ -272,6 +227,51 @@ export const MatchMode: React.FC<MatchModeProps> = ({
             })}
           </div>
         </div>
+      )}
+
+      {/* Controls & stats moved below board */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-4 py-2.5">
+        <div className="flex items-center gap-4 text-xs sm:text-sm tabular-nums">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+            <Timer className="w-4 h-4 text-teal-600" />
+            {formatTime(seconds)}
+          </span>
+          <span className="text-slate-500">
+            Lượt: <strong className="text-slate-800">{moves}</strong>
+          </span>
+          <span className="text-slate-500">
+            Cặp: <strong className="text-emerald-700">{matchedIds.size}/{leftItems.length}</strong>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowHira((v) => !v)}
+            className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+              showHira
+                ? 'bg-sky-50 text-sky-700'
+                : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {showHira ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span>Hira</span>
+          </button>
+          <button
+            type="button"
+            onClick={setupRound}
+            className="min-h-[34px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Đổi ván</span>
+          </button>
+        </div>
+      </div>
+
+      {supplemented && (
+        <p className="text-xs text-slate-500 text-center">
+          Danh sách đang lọc ít hơn 6 từ nên trò chơi tự bổ sung từ ngân hàng N2 để đủ 6 cặp.
+        </p>
       )}
     </div>
   );

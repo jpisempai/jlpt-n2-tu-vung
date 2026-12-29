@@ -8,6 +8,8 @@ import {
   RotateCcw,
   Save,
   FolderOpen,
+  Layers,
+  Check,
 } from 'lucide-react';
 import { FilterStatus } from '../types';
 
@@ -35,6 +37,12 @@ interface HeaderProps {
   availableChapters: ChapterOption[];
   selectedLesson: number | 'all';
   onLessonChange: (lesson: number | 'all') => void;
+  isMultiLessonMode: boolean;
+  onToggleMultiLessonMode: () => void;
+  selectedLessons: number[];
+  onToggleLessonInMix: (lessonId: number) => void;
+  onSelectAllLessonsInChapter: () => void;
+  onClearSelectedLessons: () => void;
   availableLessons: LessonOption[];
   filterStatus: FilterStatus;
   onFilterStatusChange: (status: FilterStatus) => void;
@@ -48,6 +56,7 @@ interface HeaderProps {
   onDailyGoalChange: (goal: number) => void;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
+  showAdminTools?: boolean;
   onOpenImport: () => void;
   onExportHtml: () => void;
   onExportBackup: () => void;
@@ -65,6 +74,12 @@ export const Header: React.FC<HeaderProps> = ({
   availableChapters,
   selectedLesson,
   onLessonChange,
+  isMultiLessonMode,
+  onToggleMultiLessonMode,
+  selectedLessons,
+  onToggleLessonInMix,
+  onSelectAllLessonsInChapter,
+  onClearSelectedLessons,
   availableLessons,
   filterStatus,
   onFilterStatusChange,
@@ -78,6 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
   onDailyGoalChange,
   hasActiveFilters,
   onResetFilters,
+  showAdminTools = false,
   onOpenImport,
   onExportHtml,
   onExportBackup,
@@ -99,6 +115,16 @@ export const Header: React.FC<HeaderProps> = ({
     selectedChapter === 'all'
       ? availableLessons
       : availableLessons.filter((l) => l.chapter === selectedChapter);
+
+  const selectedLessonsSet = React.useMemo(() => new Set(selectedLessons), [selectedLessons]);
+
+  const selectedLessonObjects = React.useMemo(
+    () =>
+      selectedLessons
+        .map((id) => availableLessons.find((l) => l.id === id))
+        .filter((l): l is LessonOption => Boolean(l)),
+    [selectedLessons, availableLessons]
+  );
 
   return (
     <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-slate-200/80">
@@ -168,51 +194,164 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* Chapter & Lesson selectors (clean dropdowns for 69 lessons) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label className="space-y-1 block">
-                <span className="text-xs font-medium text-slate-500">Chương</span>
-                <select
-                  value={selectedChapter}
-                  onChange={(e) => {
-                    const val = e.target.value === 'all' ? 'all' : Number(e.target.value);
-                    onChapterChange(val);
-                  }}
-                  className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 cursor-pointer"
-                >
-                  <option value="all">Tất cả chương ({totalCount} từ)</option>
-                  {availableChapters.map((ch) => (
-                    <option key={ch.id} value={ch.id}>
-                      {ch.id === 13 ? ch.title : `Chương ${ch.id}: ${ch.title}`} ({ch.count})
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {/* Chapter & Lesson selectors + Multi-lesson mix toggle */}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="space-y-1 block">
+                  <span className="text-xs font-medium text-slate-500">Chương</span>
+                  <select
+                    value={selectedChapter}
+                    onChange={(e) => {
+                      const val = e.target.value === 'all' ? 'all' : Number(e.target.value);
+                      onChapterChange(val);
+                    }}
+                    className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 cursor-pointer"
+                  >
+                    <option value="all">Tất cả chương ({totalCount} từ)</option>
+                    {availableChapters.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {ch.id === 13 ? ch.title : `Chương ${ch.id}: ${ch.title}`} ({ch.count})
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              <label className="space-y-1 block">
-                <span className="text-xs font-medium text-slate-500">Bài học</span>
-                <select
-                  value={selectedLesson}
-                  onChange={(e) => {
-                    const val = e.target.value === 'all' ? 'all' : Number(e.target.value);
-                    onLessonChange(val);
-                  }}
-                  className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 cursor-pointer"
-                >
-                  <option value="all">
-                    {selectedChapter === 'all' ? 'Tất cả bài học' : `Tất cả bài trong Chương ${selectedChapter}`}
-                  </option>
-                  {lessonsInChapter.map((lesson) => (
-                    <option key={lesson.id} value={lesson.id}>
-                      {selectedChapter === 'all' ? `C${lesson.chapter} · ` : ''}
-                      {lesson.lessonNum === 6
-                        ? lesson.title
-                        : `Bài ${lesson.lessonNum}: ${lesson.title}`}{' '}
-                      ({lesson.count})
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500">Bài học</span>
+                    <button
+                      type="button"
+                      onClick={onToggleMultiLessonMode}
+                      aria-pressed={isMultiLessonMode}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        isMultiLessonMode
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                      }`}
+                    >
+                      <Layers className="w-3 h-3" />
+                      <span>{isMultiLessonMode ? 'Trộn nhiều bài: Bật' : 'Trộn nhiều bài'}</span>
+                    </button>
+                  </div>
+
+                  {isMultiLessonMode ? (
+                    <div className="h-11 px-3 rounded-xl bg-teal-50/70 border border-teal-200/80 flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-teal-800 truncate">
+                        {selectedLessons.length > 0
+                          ? `Đang trộn ${selectedLessons.length} bài`
+                          : 'Chưa chọn bài (đang lấy tất cả)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onToggleMultiLessonMode}
+                        className="text-teal-700 hover:text-teal-900 font-semibold whitespace-nowrap cursor-pointer"
+                      >
+                        Tắt
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={selectedLesson}
+                      onChange={(e) => {
+                        const val = e.target.value === 'all' ? 'all' : Number(e.target.value);
+                        onLessonChange(val);
+                      }}
+                      className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 cursor-pointer"
+                    >
+                      <option value="all">
+                        {selectedChapter === 'all'
+                          ? 'Tất cả bài học'
+                          : `Tất cả bài trong Chương ${selectedChapter}`}
+                      </option>
+                      {lessonsInChapter.map((lesson) => (
+                        <option key={lesson.id} value={lesson.id}>
+                          {selectedChapter === 'all' ? `C${lesson.chapter} · ` : ''}
+                          {lesson.lessonNum === 6
+                            ? lesson.title
+                            : `Bài ${lesson.lessonNum}: ${lesson.title}`}{' '}
+                          ({lesson.count})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {isMultiLessonMode && (
+                <div className="rounded-xl border border-teal-200/80 bg-teal-50/40 p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="text-slate-600 font-medium">
+                      Chạm để chọn nhiều bài (có thể trộn xuyên chương)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={onSelectAllLessonsInChapter}
+                        className="px-2 h-7 rounded-md bg-white border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                      >
+                        {selectedChapter === 'all' ? 'Chọn tất cả' : `Chọn C${selectedChapter}`}
+                      </button>
+                      {selectedLessons.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={onClearSelectedLessons}
+                          className="px-2 h-7 rounded-md bg-white border border-rose-200 text-rose-600 font-medium hover:bg-rose-50 cursor-pointer whitespace-nowrap"
+                        >
+                          Bỏ chọn ({selectedLessons.length})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {selectedLessonObjects.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-teal-100">
+                      {selectedLessonObjects.map((l) => (
+                        <button
+                          key={`sel-${l.id}`}
+                          type="button"
+                          onClick={() => onToggleLessonInMix(l.id)}
+                          className="inline-flex items-center gap-1 px-2 h-6 rounded-md bg-teal-600 text-white text-[11px] font-medium cursor-pointer hover:bg-teal-700"
+                        >
+                          <span>
+                            {l.chapter === 13 ? 'BS' : `C${l.chapter}`}
+                            {l.lessonNum === 6 ? '' : `·B${l.lessonNum}`}
+                          </span>
+                          <X className="w-3 h-3" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-0.5">
+                    {lessonsInChapter.map((lesson) => {
+                      const active = selectedLessonsSet.has(lesson.id);
+                      return (
+                        <button
+                          key={lesson.id}
+                          type="button"
+                          onClick={() => onToggleLessonInMix(lesson.id)}
+                          className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-teal-600 border-teal-600 text-white font-semibold'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-teal-300'
+                          }`}
+                        >
+                          <span className="truncate">
+                            {selectedChapter === 'all' ? `C${lesson.chapter} · ` : ''}
+                            {lesson.lessonNum === 6
+                              ? lesson.title
+                              : `Bài ${lesson.lessonNum}: ${lesson.title}`}
+                          </span>
+                          <span className="inline-flex items-center gap-1 shrink-0 tabular-nums opacity-90">
+                            <span className="text-[10px]">({lesson.count})</span>
+                            {active && <Check className="w-3.5 h-3.5" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Status filter row */}
@@ -268,82 +407,88 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Utility row */}
-            <div className="pt-2.5 border-t border-slate-100 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onExportBackup}
-                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Save className="w-3.5 h-3.5 text-teal-600" />
-                    <span>Sao lưu tiến độ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => backupInputRef.current?.click()}
-                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5 text-sky-600" />
-                    <span>Khôi phục</span>
-                  </button>
-                  <input
-                    ref={backupInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) onImportBackup(file);
-                      e.target.value = '';
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onTogglePanel();
-                      onOpenImport();
-                    }}
-                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Nhập thêm từ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onExportHtml}
-                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 border border-teal-200/80 hover:bg-teal-100/80 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Tải 1 file HTML</span>
-                  </button>
+            {/* Utility row (admin tools hidden until role-based login is added) */}
+            {(showAdminTools || hasActiveFilters) && (
+              <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {showAdminTools ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={onExportBackup}
+                        className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Save className="w-3.5 h-3.5 text-teal-600" />
+                        <span>Sao lưu tiến độ</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => backupInputRef.current?.click()}
+                        className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 text-sky-600" />
+                        <span>Khôi phục</span>
+                      </button>
+                      <input
+                        ref={backupInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) onImportBackup(file);
+                          e.target.value = '';
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onTogglePanel();
+                          onOpenImport();
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Nhập thêm từ</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onExportHtml}
+                        className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 border border-teal-200/80 hover:bg-teal-100/80 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Tải 1 file HTML</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={onResetFilters}
+                      className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Xóa bộ lọc</span>
+                    </button>
+                  )}
                 </div>
 
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={onResetFilters}
-                    className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                {showAdminTools && backupMessage && (
+                  <p
+                    className={`text-xs font-medium px-3 py-2 rounded-lg border ${
+                      backupMessage.type === 'ok'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-700'
+                    }`}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Xóa bộ lọc</span>
-                  </button>
+                    {backupMessage.text}
+                  </p>
                 )}
               </div>
-
-              {backupMessage && (
-                <p
-                  className={`text-xs font-medium px-3 py-2 rounded-lg border ${
-                    backupMessage.type === 'ok'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-700'
-                  }`}
-                >
-                  {backupMessage.text}
-                </p>
-              )}
-            </div>
+            )}
           </div>
         </div>
       )}
