@@ -164,3 +164,18 @@ export function formatIntervalLabel(entry: SrsEntry | undefined, rating: SrsRati
   if (next.interval === 1) return '1 ngày';
   return `${next.interval} ngày`;
 }
+
+export function applyQuizSrs(
+  prev: SrsEntry | undefined,
+  isCorrect: boolean,
+  now = Date.now()
+): SrsEntry {
+  if (!isCorrect) {
+    return computeNextSrs(prev, 'again', now);
+  }
+  // If already scheduled in the future and recently practiced, avoid over-inflating interval
+  if (prev && prev.due > now && prev.reps >= 1) {
+    return prev;
+  }
+  return computeNextSrs(prev, 'good', now);
+}

@@ -22,6 +22,7 @@ import { EmptyState } from '../EmptyState';
 
 interface SentenceBuilderModeProps {
   words: VocabItem[];
+  onWordResult?: (wordId: string, isCorrect: boolean, source: string) => void;
   onResetFilters: () => void;
 }
 
@@ -64,6 +65,7 @@ const DIFFICULTIES: { id: Difficulty; label: string; distractors: number }[] = [
 
 export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   words,
+  onWordResult,
   onResetFilters,
 }) => {
   const [format, setFormat] = useState<BuildFormat>('full');
@@ -319,10 +321,12 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   const handleCheckFull = () => {
     if (selected.length !== expectedTexts.length) {
       setCheckState('wrong');
+      onWordResult?.(current.wordId, false, 'Ghép câu');
       return;
     }
     const isOk = selected.every((tok, idx) => tok.text === expectedTexts[idx]);
     setCheckState(isOk ? 'correct' : 'wrong');
+    onWordResult?.(current.wordId, isOk, 'Ghép câu');
     if (isOk) {
       speakJapanese(current.jp);
     }
@@ -362,10 +366,12 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
     const allFilled = starOrder.every((s) => s !== null);
     if (!allFilled) {
       setStarResult('wrong');
+      onWordResult?.(current.wordId, false, 'Câu ★');
       return;
     }
     const ok = starOrder.every((s, i) => s && s.text === starData.chunks[i]);
     setStarResult(ok ? 'correct' : 'wrong');
+    onWordResult?.(current.wordId, ok, 'Câu ★');
     if (ok) {
       speakJapanese(current.jp);
     }

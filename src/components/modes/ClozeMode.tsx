@@ -24,6 +24,7 @@ interface ClozeModeProps {
   allWords: VocabItem[];
   hardSet: Set<string>;
   onToggleHard: (id: string) => void;
+  onWordResult?: (wordId: string, isCorrect: boolean, source: string) => void;
   onResetFilters: () => void;
 }
 
@@ -101,6 +102,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   allWords,
   hardSet,
   onToggleHard,
+  onWordResult,
   onResetFilters,
 }) => {
   const [inputStyle, setInputStyle] = useState<InputStyle>('mcq');
@@ -239,6 +241,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
         prev.some((e) => e.uid === exercise.uid) ? prev : [...prev, exercise]
       );
     }
+    onWordResult?.(exercise.target.id, ok, 'Điền trống');
     speakJapanese(exercise.jp);
   };
 

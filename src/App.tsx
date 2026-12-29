@@ -1,10 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Flame } from 'lucide-react';
-import { DailyStats, FilterStatus, SrsMap, SrsRating, StudyMode, VocabItem } from './types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BookX, Flame } from 'lucide-react';
+import {
+  DailyStats,
+  ErrorBookState,
+  FilterStatus,
+  SrsMap,
+  SrsRating,
+  StudyMode,
+  VocabItem,
+} from './types';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { stopSpeaking } from './utils/tts';
 import { downloadStandaloneHtml } from './utils/exportHtml';
 import {
+  applyQuizSrs,
   computeNextSrs,
   incrementDailyReview,
   isWordDue,
@@ -13,10 +22,16 @@ import {
   saveDailyStats,
   saveSrsMap,
 } from './utils/srs';
+import {
+  loadErrorBook,
+  recordErrorBookAttempt,
+  saveErrorBook,
+} from './utils/errorBook';
 import { downloadProgressBackup, parseProgressBackup } from './utils/backup';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { ImportModal } from './components/ImportModal';
+import { ErrorBookModal } from './components/ErrorBookModal';
 import { FlashcardMode } from './components/modes/FlashcardMode';
 import { QuizMode } from './components/modes/QuizMode';
 import { MockExamMode } from './components/modes/MockExamMode';
@@ -81,6 +96,22 @@ export default function App() {
   );
   const [srsMap, setSrsMap] = useState<SrsMap>(() => loadSrsMap());
   const [dailyStats, setDailyStats] = useState<DailyStats>(() => loadDailyStats());
+  const [errorBook, setErrorBook] = useState<ErrorBookState>(() => loadErrorBook());
+  const [isErrorBookOpen, setIsErrorBookOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
 
   // Persist progress to localStorage
   useEffect(() => {
@@ -101,6 +132,10 @@ export default function App() {
   useEffect(() => {
     saveDailyStats(dailyStats);
   }, [dailyStats]);
+
+  useEffect(() => {
+    saveErrorBook(errorBook);
+  }, [errorBook]);
 
   const hardSet = useMemo(() => new Set(hardIds), [hardIds]);
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
@@ -131,9 +166,66 @@ export default function App() {
       [id]: computeNextSrs(prev[id], rating),
     }));
     handleRecordPractice(1);
-    if (rating === 'again') {
+    const isCorrect = rating !== 'again';
+    if (!isCorrect) {
       setHardIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     }
+    setErrorBook((prev) => {
+      const res = recordErrorBookAttempt(prev, id, isCorrect, 'Flashcard');
+      if (res.graduated) {
+        showNotice('Đã đạt 3/3 ở 3 thời điểm ôn — tự xóa khỏi Sổ ghi lỗi!');
+      } else if (res.countedCorrect) {
+        const entry = res.nextState.entries[id];
+        if (entry) showNotice(`Sổ lỗi: đạt ${entry.consecutiveCorrect}/3 — hẹn lần kế sau 4 giờ.`);
+      }
+      return res.nextState;
+    });
+  };
+
+  const handleWordResult = (wordId: string, isCorrect: boolean, source: string) => {
+    handleRecordPractice(1);
+    setSrsMap((prev) => ({
+      ...prev,
+      [wordId]: applyQuizSrs(prev[wordId], isCorrect),
+    }));
+    setErrorBook((prev) => {
+      const res = recordErrorBookAttempt(prev, wordId, isCorrect, source);
+      if (res.graduated) {
+        showNotice('Đã đạt 3/3 ở 3 thời điểm ôn — tự xóa khỏi Sổ ghi lỗi!');
+      } else if (res.countedCorrect) {
+        const entry = res.nextState.entries[wordId];
+        if (entry) showNotice(`Sổ lỗi: đạt ${entry.consecutiveCorrect}/3 — hẹn lần kế sau 4 giờ.`);
+      }
+      return res.nextState;
+    });
+  };
+
+  const handleBatchWordResults = (
+    results: { wordId: string; isCorrect: boolean; source: string }[]
+  ) => {
+    if (results.length === 0) return;
+    setSrsMap((prev) => {
+      const next = { ...prev };
+      const now = Date.now();
+      for (const r of results) {
+        next[r.wordId] = applyQuizSrs(next[r.wordId], r.isCorrect, now);
+      }
+      return next;
+    });
+    setErrorBook((prev) => {
+      let cur = prev;
+      let graduated = 0;
+      const now = Date.now();
+      for (const r of results) {
+        const res = recordErrorBookAttempt(cur, r.wordId, r.isCorrect, r.source, now);
+        cur = res.nextState;
+        if (res.graduated) graduated += 1;
+      }
+      if (graduated > 0) {
+        showNotice(`Đã khắc phục và tự xóa ${graduated} từ khỏi Sổ ghi lỗi!`);
+      }
+      return cur;
+    });
   };
 
   const handleDailyGoalChange = (goal: number) => {
@@ -141,10 +233,10 @@ export default function App() {
   };
 
   const handleExportBackup = () => {
-    downloadProgressBackup({ hardIds, masteredIds, srsMap, dailyStats });
+    downloadProgressBackup({ hardIds, masteredIds, srsMap, dailyStats, errorBook });
     setBackupMessage({
       type: 'ok',
-      text: `Đã tải file sao lưu tiến độ (${masteredIds.length} đã thuộc, ${hardIds.length} từ khó, ${Object.keys(srsMap).length} lịch ôn).`,
+      text: `Đã tải file sao lưu tiến độ (${masteredIds.length} đã thuộc, ${hardIds.length} từ khó, ${Object.keys(errorBook.entries).length} từ sổ lỗi).`,
     });
   };
 
@@ -164,6 +256,9 @@ export default function App() {
       if (result.data.dailyStats) {
         setDailyStats(result.data.dailyStats);
       }
+      if (result.data.errorBook) {
+        setErrorBook(result.data.errorBook);
+      }
       if (typeof result.data.speedRunBest === 'number') {
         try {
           localStorage.setItem('jlpt-n2-speedrun-best-v1', String(result.data.speedRunBest));
@@ -173,7 +268,7 @@ export default function App() {
       }
       setBackupMessage({
         type: 'ok',
-        text: `Đã khôi phục: ${result.data.masteredIds.length} từ đã thuộc, ${result.data.hardIds.length} từ khó.`,
+        text: `Đã khôi phục: ${result.data.masteredIds.length} đã thuộc, ${result.data.hardIds.length} từ khó, ${result.data.errorBook ? Object.keys(result.data.errorBook.entries).length : 0} từ sổ lỗi.`,
       });
     } catch {
       setBackupMessage({ type: 'error', text: 'Không đọc được file sao lưu.' });
@@ -239,6 +334,9 @@ export default function App() {
       if (filterStatus === 'due' && !isWordDue(srsMap[item.id])) {
         return false;
       }
+      if (filterStatus === 'error' && !errorBook.entries[item.id]) {
+        return false;
+      }
       if (filterStatus === 'hard' && !hardSet.has(item.id)) {
         return false;
       }
@@ -277,20 +375,23 @@ export default function App() {
     hardSet,
     masteredSet,
     srsMap,
+    errorBook.entries,
   ]);
 
-  const { dueCount, hardCount, masteredCount } = useMemo(() => {
+  const { dueCount, errorCount, hardCount, masteredCount } = useMemo(() => {
     const now = Date.now();
     let due = 0;
+    let err = 0;
     let hard = 0;
     let mastered = 0;
     for (const item of vocabList) {
       if (isWordDue(srsMap[item.id], now)) due += 1;
+      if (errorBook.entries[item.id]) err += 1;
       if (hardSet.has(item.id)) hard += 1;
       if (masteredSet.has(item.id)) mastered += 1;
     }
-    return { dueCount: due, hardCount: hard, masteredCount: mastered };
-  }, [vocabList, hardSet, masteredSet, srsMap]);
+    return { dueCount: due, errorCount: err, hardCount: hard, masteredCount: mastered };
+  }, [vocabList, hardSet, masteredSet, srsMap, errorBook.entries]);
 
   const sentenceCount = useMemo(() => {
     let count = 0;
@@ -393,6 +494,7 @@ export default function App() {
         filteredCount={filteredWords.length}
         totalCount={vocabList.length}
         dueCount={dueCount}
+        errorCount={errorCount}
         hardCount={hardCount}
         masteredCount={masteredCount}
         dailyGoal={dailyStats.goal}
@@ -407,14 +509,14 @@ export default function App() {
       />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 pb-24">
-        {/* Daily goal / SRS compact strip */}
+        {/* Daily goal / SRS / Error Notebook compact strip */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-2 text-xs">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1 font-semibold text-amber-600 whitespace-nowrap tabular-nums">
               <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
               {dailyStats.streak} ngày
             </span>
-            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[180px]">
+            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[160px]">
               <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
@@ -431,27 +533,49 @@ export default function App() {
             </div>
           </div>
 
-          {dueCount > 0 ? (
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setFilterStatus(filterStatus === 'due' ? 'all' : 'due');
-                setActiveMode('flashcard');
-              }}
-              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                filterStatus === 'due'
-                  ? 'bg-sky-600 text-white'
-                  : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+              onClick={() => setIsErrorBookOpen(true)}
+              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                errorCount > 0
+                  ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
               }`}
             >
-              {filterStatus === 'due' ? 'Đang ôn đến hạn' : `Cần ôn hôm nay: ${dueCount}`}
+              <BookX className="w-3 h-3" />
+              <span>Sổ lỗi: {errorCount}</span>
             </button>
-          ) : (
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">
-              {dailyStats.reviewed >= dailyStats.goal ? 'Đạt mục tiêu hôm nay ✓' : 'Chưa có từ đến hạn'}
-            </span>
-          )}
+
+            {dueCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterStatus(filterStatus === 'due' ? 'all' : 'due');
+                  setActiveMode('flashcard');
+                }}
+                className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                  filterStatus === 'due'
+                    ? 'bg-sky-600 text-white'
+                    : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+                }`}
+              >
+                {filterStatus === 'due' ? 'Đang ôn' : `Cần ôn: ${dueCount}`}
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-400 whitespace-nowrap hidden sm:inline">
+                {dailyStats.reviewed >= dailyStats.goal ? 'Đạt mục tiêu ✓' : 'Chưa đến hạn'}
+              </span>
+            )}
+          </div>
         </div>
+
+        {/* Transient SRS / Error Notebook graduation feedback */}
+        {notice && (
+          <div className="mb-3 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium text-center animate-gentle-in">
+            {notice}
+          </div>
+        )}
 
         {/* Quiet context subtitle */}
         <div className="mb-3.5 flex items-center justify-between gap-2 text-xs text-slate-500">
@@ -471,6 +595,8 @@ export default function App() {
                 <span>
                   {filterStatus === 'due'
                     ? 'Cần ôn hôm nay'
+                    : filterStatus === 'error'
+                    ? 'Sổ ghi lỗi'
                     : filterStatus === 'hard'
                     ? 'Từ khó ★'
                     : filterStatus === 'mastered'
@@ -563,6 +689,7 @@ export default function App() {
                   allWords={vocabList}
                   hardSet={hardSet}
                   onToggleHard={toggleHard}
+                  onWordResult={handleWordResult}
                   onResetFilters={handleResetFilters}
                 />
               ) : quizTab === 'mock' ? (
@@ -572,12 +699,14 @@ export default function App() {
                   hardSet={hardSet}
                   onMarkManyHard={markManyHard}
                   onRecordPractice={handleRecordPractice}
+                  onBatchWordResults={handleBatchWordResults}
                   onResetFilters={handleResetFilters}
                 />
               ) : quizTab === 'listen-speak' ? (
                 <ListeningSpeakingMode
                   words={filteredWords}
                   allWords={vocabList}
+                  onWordResult={handleWordResult}
                   onResetFilters={handleResetFilters}
                 />
               ) : (
@@ -634,6 +763,7 @@ export default function App() {
               {sentenceTab === 'build' ? (
                 <SentenceBuilderMode
                   words={filteredWords}
+                  onWordResult={handleWordResult}
                   onResetFilters={handleResetFilters}
                 />
               ) : (
@@ -642,6 +772,7 @@ export default function App() {
                   allWords={vocabList}
                   hardSet={hardSet}
                   onToggleHard={toggleHard}
+                  onWordResult={handleWordResult}
                   onResetFilters={handleResetFilters}
                 />
               )}
@@ -676,6 +807,24 @@ export default function App() {
         onClose={() => setIsImportOpen(false)}
         onImport={handleImportVocab}
         onResetDefault={handleResetDefaultVocab}
+      />
+
+      <ErrorBookModal
+        isOpen={isErrorBookOpen}
+        onClose={() => setIsErrorBookOpen(false)}
+        errorBook={errorBook}
+        allWords={vocabList}
+        onPracticeFlashcard={() => {
+          handleResetFilters();
+          setFilterStatus('error');
+          setActiveMode('flashcard');
+        }}
+        onPracticeQuiz={() => {
+          handleResetFilters();
+          setFilterStatus('error');
+          setQuizTab('mcq');
+          setActiveMode('quiz');
+        }}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { BackupPayload, DailyStats, SrsMap } from '../types';
+import { BackupPayload, DailyStats, ErrorBookMap, ErrorBookState, SrsMap } from '../types';
 import { getLocalDateKey } from './srs';
 
 const SPEED_RUN_BEST_KEY = 'jlpt-n2-speedrun-best-v1';
@@ -8,6 +8,7 @@ export function downloadProgressBackup(data: {
   masteredIds: string[];
   srsMap: SrsMap;
   dailyStats: DailyStats;
+  errorBook: ErrorBookState;
 }): void {
   let speedRunBest = 0;
   try {
@@ -17,12 +18,13 @@ export function downloadProgressBackup(data: {
   }
 
   const payload: BackupPayload = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     hardIds: Array.from(new Set(data.hardIds)),
     masteredIds: Array.from(new Set(data.masteredIds)),
     srsMap: data.srsMap,
     dailyStats: data.dailyStats,
+    errorBook: data.errorBook,
     speedRunBest,
   };
 
@@ -46,6 +48,7 @@ export function parseProgressBackup(rawText: string): {
     masteredIds: string[];
     srsMap?: SrsMap;
     dailyStats?: DailyStats;
+    errorBook?: ErrorBookState;
     speedRunBest?: number;
   };
 } | {
@@ -109,6 +112,40 @@ export function parseProgressBackup(rawText: string): {
       };
     }
 
+    let errorBook: ErrorBookState | undefined;
+    if (parsed.errorBook && typeof parsed.errorBook === 'object' && !Array.isArray(parsed.errorBook)) {
+      const cleanEntries: ErrorBookMap = {};
+      const rawEntries = parsed.errorBook.entries;
+      if (rawEntries && typeof rawEntries === 'object' && !Array.isArray(rawEntries)) {
+        for (const [k, v] of Object.entries(rawEntries as Record<string, unknown>)) {
+          if (v && typeof v === 'object' && !Array.isArray(v)) {
+            const e = v as Record<string, unknown>;
+            if (typeof e.wrongCount === 'number' && typeof e.consecutiveCorrect === 'number') {
+              cleanEntries[k] = {
+                wordId: typeof e.wordId === 'string' ? e.wordId : k,
+                wrongCount: Math.max(1, Math.round(e.wrongCount)),
+                consecutiveCorrect: Math.max(0, Math.round(e.consecutiveCorrect)),
+                lastWrongAt: typeof e.lastWrongAt === 'number' ? e.lastWrongAt : Date.now(),
+                lastCountedCorrectAt:
+                  typeof e.lastCountedCorrectAt === 'number' ? e.lastCountedCorrectAt : 0,
+                sources: Array.isArray(e.sources)
+                  ? e.sources.filter((s): s is string => typeof s === 'string').slice(0, 4)
+                  : [],
+              };
+            }
+          }
+        }
+      }
+      errorBook = {
+        entries: cleanEntries,
+        graduatedCount:
+          typeof parsed.errorBook.graduatedCount === 'number' &&
+          parsed.errorBook.graduatedCount >= 0
+            ? Math.round(parsed.errorBook.graduatedCount)
+            : 0,
+      };
+    }
+
     const speedRunBest =
       typeof parsed.speedRunBest === 'number' && parsed.speedRunBest >= 0
         ? Math.round(parsed.speedRunBest)
@@ -121,6 +158,7 @@ export function parseProgressBackup(rawText: string): {
         masteredIds: Array.from(new Set(masteredIds)),
         srsMap,
         dailyStats,
+        errorBook,
         speedRunBest,
       },
     };

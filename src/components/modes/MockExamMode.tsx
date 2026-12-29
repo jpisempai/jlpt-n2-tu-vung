@@ -25,6 +25,7 @@ interface MockExamModeProps {
   hardSet: Set<string>;
   onMarkManyHard: (ids: string[]) => void;
   onRecordPractice: (count: number) => void;
+  onBatchWordResults?: (results: { wordId: string; isCorrect: boolean; source: string }[]) => void;
   onResetFilters: () => void;
 }
 
@@ -270,6 +271,7 @@ export const MockExamMode: React.FC<MockExamModeProps> = ({
   hardSet,
   onMarkManyHard,
   onRecordPractice,
+  onBatchWordResults,
   onResetFilters,
 }) => {
   const [phase, setPhase] = useState<'setup' | 'running' | 'result'>('setup');
@@ -314,9 +316,16 @@ export const MockExamMode: React.FC<MockExamModeProps> = ({
   };
 
   const handleSubmitExam = () => {
-    const answeredCount = Object.keys(answers).length;
-    if (answeredCount > 0) {
-      onRecordPractice(answeredCount);
+    const answeredEntries = questions.filter((q) => Boolean(answers[q.id]));
+    if (answeredEntries.length > 0) {
+      onRecordPractice(answeredEntries.length);
+      onBatchWordResults?.(
+        answeredEntries.map((q) => ({
+          wordId: q.target.id,
+          isCorrect: answers[q.id] === q.correctOptionId,
+          source: `Đề JLPT (${SECTION_META[q.section].badge})`,
+        }))
+      );
     }
     setPhase('result');
   };

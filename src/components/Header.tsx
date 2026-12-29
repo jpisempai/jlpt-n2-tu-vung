@@ -41,6 +41,7 @@ interface HeaderProps {
   filteredCount: number;
   totalCount: number;
   dueCount: number;
+  errorCount: number;
   hardCount: number;
   masteredCount: number;
   dailyGoal: number;
@@ -70,6 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
   filteredCount,
   totalCount,
   dueCount,
+  errorCount,
   hardCount,
   masteredCount,
   dailyGoal,
@@ -87,6 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
   const statusOptions: { id: FilterStatus; label: string; count: number }[] = [
     { id: 'all', label: 'Tất cả', count: totalCount },
     { id: 'due', label: 'Cần ôn', count: dueCount },
+    { id: 'error', label: 'Sổ lỗi', count: errorCount },
     { id: 'unmastered', label: 'Chưa thuộc', count: totalCount - masteredCount },
     { id: 'hard', label: 'Từ khó ★', count: hardCount },
     { id: 'mastered', label: 'Đã thuộc ✓', count: masteredCount },
@@ -227,6 +230,8 @@ export const Header: React.FC<HeaderProps> = ({
                         active
                           ? opt.id === 'due'
                             ? 'bg-sky-600 text-white'
+                            : opt.id === 'error'
+                            ? 'bg-rose-600 text-white'
                             : opt.id === 'hard'
                             ? 'bg-amber-500 text-white'
                             : opt.id === 'mastered'

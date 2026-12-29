@@ -26,15 +26,22 @@ import {
   maskSentence,
   scoreSpokenSentence,
 } from '../../utils/japaneseMatch';
+import {
+  DistractorOption,
+  generateJpSentenceDistractors,
+  generateViSentenceDistractors,
+} from '../../utils/sentenceDistractors';
 import { EmptyState } from '../EmptyState';
 
 interface ListeningSpeakingModeProps {
   words: VocabItem[];
   allWords: VocabItem[];
+  onWordResult?: (wordId: string, isCorrect: boolean, source: string) => void;
   onResetFilters: () => void;
 }
 
 type SubActivity = 'sentence-mcq' | 'dictation' | 'speaking';
+type ListenTarget = 'vi' | 'jp';
 
 interface SentenceEntry {
   uid: string;
@@ -47,7 +54,8 @@ interface SentenceEntry {
 
 interface McqSentenceQ {
   entry: SentenceEntry;
-  options: SentenceEntry[];
+  options: DistractorOption[];
+  mode: ListenTarget;
 }
 
 interface BrowserSpeechRecognition {
@@ -78,9 +86,11 @@ const SESSION_SIZE = 15;
 export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
   words,
   allWords,
+  onWordResult,
   onResetFilters,
 }) => {
   const [activity, setActivity] = useState<SubActivity>('sentence-mcq');
+  const [listenTarget, setListenTarget] = useState<ListenTarget>('vi');
   const [includeExtras, setIncludeExtras] = useState(true);
 
   // Build sentence entries from filtered pool
@@ -146,22 +156,16 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
   const [mcqStreak, setMcqStreak] = useState(0);
   const [mcqDone, setMcqDone] = useState(false);
 
-  const buildMcqRound = () => {
+  const buildMcqRound = (targetMode: ListenTarget = listenTarget) => {
     const picked = shuffleArray(entries).slice(0, SESSION_SIZE);
-    const n = fallbackEntries.length;
-    const built: McqSentenceQ[] = picked.map((entry) => {
-      const others: SentenceEntry[] = [];
-      const seen = new Set<string>([entry.uid]);
-      let tries = 0;
-      while (others.length < 3 && tries < 60 && n > 1) {
-        tries += 1;
-        const c = fallbackEntries[Math.floor(Math.random() * n)];
-        if (!c || seen.has(c.uid) || c.vi === entry.vi) continue;
-        seen.add(c.uid);
-        if (!others.some((o) => o.vi === c.vi)) others.push(c);
-      }
-      return { entry, options: shuffleArray([entry, ...others]) };
-    });
+    const built: McqSentenceQ[] = picked.map((entry) => ({
+      entry,
+      mode: targetMode,
+      options:
+        targetMode === 'jp'
+          ? generateJpSentenceDistractors(entry, fallbackEntries, allWords)
+          : generateViSentenceDistractors(entry, fallbackEntries, allWords),
+    }));
     setMcqQs(built);
     setMcqIdx(0);
     setMcqPicked(null);
@@ -261,7 +265,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
   useEffect(() => {
     stopShadowLoop();
     stopMic();
-    buildMcqRound();
+    buildMcqRound(listenTarget);
     buildDictDeck();
     setSpeakDeck(shuffleArray(entries));
     setSpeakIdx(0);
@@ -269,6 +273,12 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
     setMicError(null);
     cleanupRecording();
   }, [wordsSig]);
+
+  const handleSwitchListenTarget = (next: ListenTarget) => {
+    if (next === listenTarget) return;
+    setListenTarget(next);
+    buildMcqRound(next);
+  };
 
   // Stop loops on sub-activity switch
   useEffect(() => {
@@ -522,7 +532,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
             </p>
             <button
               type="button"
-              onClick={buildMcqRound}
+              onClick={() => buildMcqRound(listenTarget)}
               className="min-h-[46px] px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
@@ -531,9 +541,37 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
           </div>
         ) : curMcq ? (
           <div className="space-y-4">
+            {/* Switch between Vietnamese meaning vs Japanese sentence minimal-pair traps */}
+            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/60 rounded-xl max-w-sm mx-auto text-xs">
+              <button
+                type="button"
+                onClick={() => handleSwitchListenTarget('vi')}
+                className={`min-h-[34px] rounded-lg font-semibold transition-colors cursor-pointer ${
+                  listenTarget === 'vi'
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Chọn nghĩa Việt
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchListenTarget('jp')}
+                className={`min-h-[34px] rounded-lg font-semibold transition-colors cursor-pointer ${
+                  listenTarget === 'jp'
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Chọn câu tiếng Nhật
+              </button>
+            </div>
+
             <div className="bg-white border border-slate-200/85 rounded-3xl p-6 sm:p-7 text-center shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-4">
               <p className="text-xs font-medium text-slate-400">
-                Nghe cả câu tiếng Nhật và chọn nghĩa đúng
+                {curMcq.mode === 'jp'
+                  ? 'Nghe kỹ cả câu để phân biệt trợ từ, thì và phủ định'
+                  : 'Nghe kỹ cả câu — các đáp án chỉ khác nhau một chi tiết nhỏ'}
               </p>
 
               {!mcqPicked ? (
@@ -569,6 +607,9 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                   <p className="font-jp text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed">
                     {curMcq.entry.jp}
                   </p>
+                  {curMcq.mode === 'jp' && (
+                    <p className="text-sm text-slate-600">{curMcq.entry.vi}</p>
+                  )}
                   <p className="text-xs text-slate-500">
                     Từ trọng tâm:{' '}
                     <span className="font-jp font-semibold text-teal-700">
@@ -593,14 +634,14 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
 
             <div className="grid grid-cols-1 gap-2.5">
               {curMcq.options.map((opt) => {
-                const isOk = opt.uid === curMcq.entry.uid;
+                const isOk = opt.isCorrect;
                 const isSel = opt.uid === mcqPicked;
                 let cls =
                   'bg-white border-slate-200/90 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40';
                 if (mcqPicked) {
                   if (isOk) cls = 'bg-emerald-50 border-emerald-500 text-emerald-900';
                   else if (isSel) cls = 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake';
-                  else cls = 'bg-slate-50 border-slate-200/60 text-slate-400';
+                  else cls = 'bg-slate-50 border-slate-200/60 text-slate-500';
                 }
                 return (
                   <button
@@ -615,10 +656,28 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                       } else {
                         setMcqStreak(0);
                       }
+                      onWordResult?.(
+                        curMcq.entry.target.id,
+                        isOk,
+                        curMcq.mode === 'jp' ? 'Nghe câu JP' : 'Nghe câu VI'
+                      );
                     }}
-                    className={`min-h-[54px] px-4 py-3 rounded-2xl border text-left text-sm flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                    className={`min-h-[54px] px-4 py-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
                   >
-                    <span className="leading-snug">{opt.vi}</span>
+                    <div className="min-w-0 space-y-0.5">
+                      <span
+                        className={`leading-snug block ${
+                          curMcq.mode === 'jp' ? 'font-jp text-base sm:text-[17px] font-medium' : 'text-sm'
+                        }`}
+                      >
+                        {opt.text}
+                      </span>
+                      {mcqPicked && !isOk && opt.trapLabel && (
+                        <span className="text-[11px] text-slate-500 block">
+                          Bẫy: {opt.trapLabel}
+                        </span>
+                      )}
+                    </div>
                     {mcqPicked && isOk && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
                     {mcqPicked && isSel && !isOk && <X className="w-4 h-4 text-rose-600 shrink-0" />}
                   </button>
@@ -739,6 +798,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                 curDict.masked?.blankText
               );
               setDictState(res.isCorrect ? 'correct' : 'wrong');
+              onWordResult?.(curDict.target.id, res.isCorrect, 'Chép từ');
             }}
             className="space-y-2.5"
           >
@@ -767,7 +827,10 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDictState('wrong')}
+                  onClick={() => {
+                    setDictState('wrong');
+                    onWordResult?.(curDict.target.id, false, 'Chép từ');
+                  }}
                   className="min-h-[44px] rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium cursor-pointer"
                 >
                   Xem đáp án

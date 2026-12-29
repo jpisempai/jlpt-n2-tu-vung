@@ -36,7 +36,7 @@ export type StudyMode =
   | 'memory'
   | 'list';
 
-export type FilterStatus = 'all' | 'due' | 'unmastered' | 'hard' | 'mastered';
+export type FilterStatus = 'all' | 'due' | 'error' | 'unmastered' | 'hard' | 'mastered';
 
 export type QuizDirection = 'jp-vi' | 'listen-vi' | 'vi-jp' | 'kanji-hira' | 'hira-kanji';
 
@@ -52,6 +52,22 @@ export interface SrsEntry {
 }
 
 export type SrsMap = Record<string, SrsEntry>;
+
+export interface ErrorBookEntry {
+  wordId: string;
+  wrongCount: number;
+  consecutiveCorrect: number;
+  lastWrongAt: number;
+  lastCountedCorrectAt: number;
+  sources: string[];
+}
+
+export type ErrorBookMap = Record<string, ErrorBookEntry>;
+
+export interface ErrorBookState {
+  entries: ErrorBookMap;
+  graduatedCount: number;
+}
 
 export interface DailyStats {
   date: string; // YYYY-MM-DD local
@@ -72,5 +88,6 @@ export interface BackupPayload {
   masteredIds: string[];
   srsMap?: SrsMap;
   dailyStats?: DailyStats;
+  errorBook?: ErrorBookState;
   speedRunBest?: number;
 }

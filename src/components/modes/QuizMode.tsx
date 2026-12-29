@@ -20,6 +20,7 @@ interface QuizModeProps {
   allWords: VocabItem[];
   hardSet: Set<string>;
   onToggleHard: (id: string) => void;
+  onWordResult?: (wordId: string, isCorrect: boolean, source: string) => void;
   onResetFilters: () => void;
 }
 
@@ -94,6 +95,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   allWords,
   hardSet,
   onToggleHard,
+  onWordResult,
   onResetFilters,
 }) => {
   const [direction, setDirection] = useState<QuizDirection>('jp-vi');
@@ -165,7 +167,8 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const handleSelectOption = (option: VocabItem) => {
     if (isAnswered || !currentQ) return;
     setSelectedId(option.id);
-    if (option.id === currentQ.target.id) {
+    const ok = option.id === currentQ.target.id;
+    if (ok) {
       setScore((s) => s + 1);
       setStreak((prev) => {
         const next = prev + 1;
@@ -180,6 +183,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           : [...prev, currentQ.target]
       );
     }
+    onWordResult?.(
+      currentQ.target.id,
+      ok,
+      isListening ? 'Nghe từ' : 'Quiz'
+    );
     if (!isListening) {
       speakJapanese(currentQ.target.kanji);
     }
