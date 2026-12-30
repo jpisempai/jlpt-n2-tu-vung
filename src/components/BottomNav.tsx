@@ -36,7 +36,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       aria-label="Chế độ học"
       className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/85 pb-safe"
     >
-      <div className="max-w-3xl mx-auto grid grid-cols-6 h-16">
+      <div className="max-w-3xl mx-auto grid grid-cols-6 h-14">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const isActive = activeMode === id;
           return (
@@ -45,21 +45,21 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               type="button"
               onClick={() => onChangeMode(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 ${
                 isActive
                   ? 'text-teal-700'
-                  : 'text-slate-500 hover:text-slate-800'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-teal-600"
-                />
-              )}
-              <Icon className="w-5 h-5 shrink-0" />
               <span
-                className={`text-[10.5px] sm:text-xs leading-none whitespace-nowrap truncate max-w-full px-1 ${
+                className={`px-3 py-0.5 rounded-xl flex items-center justify-center transition-colors ${
+                  isActive ? 'bg-teal-50' : ''
+                }`}
+              >
+                <Icon className="w-[19px] h-[19px] shrink-0" />
+              </span>
+              <span
+                className={`text-[10px] sm:text-[11px] leading-none whitespace-nowrap truncate max-w-full px-1 ${
                   isActive ? 'font-semibold' : 'font-medium'
                 }`}
               >

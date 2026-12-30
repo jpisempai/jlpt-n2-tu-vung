@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Noto Sans JP", system-ui, -apple-system, sans-serif;
-  --font-jp: "Noto Sans JP", "Inter", system-ui, sans-serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  --font-jp: "Noto Sans JP", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 @layer base {
@@ -12,15 +13,85 @@
   }
 
   body {
-    background-color: #F6FAFB;
-    color: #1E293B;
+    background-color: #F4F8FA;
+    background-image:
+      radial-gradient(ellipse 80% 45% at 15% -5%, rgba(20, 184, 166, 0.11), transparent 60%),
+      radial-gradient(ellipse 65% 40% at 90% 0%, rgba(56, 189, 248, 0.11), transparent 55%);
+    background-repeat: no-repeat;
+    color: #0F172A;
     min-height: 100dvh;
     overflow-x: hidden;
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .font-jp {
   font-family: var(--font-jp);
+}
+
+/* Kaze Academy N2 signature coastal-breeze surfaces */
+.kaze-brand-mark {
+  background: linear-gradient(135deg, #0D9488 0%, #0EA5E9 100%);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+}
+
+.kaze-hero {
+  background: linear-gradient(125deg, #0F766E 0%, #0D9488 46%, #0284C7 100%);
+  box-shadow: 0 14px 36px -12px rgba(13, 148, 136, 0.38);
+}
+
+.kaze-hero-cta {
+  background-color: #FFFFFF;
+  color: #0F766E;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+}
+.kaze-hero-cta:hover {
+  background-color: #F0FDFA;
+}
+
+.kaze-hero-glass {
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.kaze-hero-glass:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.kaze-spotlight-teal {
+  background: linear-gradient(155deg, #F0FDFA 0%, #E6FFFA 100%);
+  border: 1px solid rgba(20, 184, 166, 0.24);
+}
+.kaze-spotlight-teal:hover {
+  border-color: rgba(13, 148, 136, 0.5);
+  box-shadow: 0 10px 24px -10px rgba(13, 148, 136, 0.24);
+}
+
+.kaze-spotlight-sky {
+  background: linear-gradient(155deg, #F0F9FF 0%, #E0F2FE 100%);
+  border: 1px solid rgba(14, 165, 233, 0.24);
+}
+.kaze-spotlight-sky:hover {
+  border-color: rgba(2, 132, 199, 0.5);
+  box-shadow: 0 10px 24px -10px rgba(2, 132, 199, 0.22);
+}
+
+.kaze-tile {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.kaze-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -12px rgba(15, 23, 42, 0.14);
+}
+.kaze-tile:active {
+  transform: scale(0.98);
 }
 
 /* 3D flip utilities for Flashcard and Memory Match */
@@ -104,8 +175,46 @@ html.dark {
 
 html.dark body,
 html.dark .bg-\[\#F6FAFB\] {
-  background-color: #0B1120;
+  background-color: #090E1A;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 15% -5%, rgba(20, 184, 166, 0.14), transparent 60%),
+    radial-gradient(ellipse 65% 40% at 90% 0%, rgba(56, 189, 248, 0.12), transparent 55%);
+  background-repeat: no-repeat;
   color: #E2E8F0;
+}
+
+html.dark .kaze-hero {
+  background: linear-gradient(125deg, #115E59 0%, #0F3D5E 55%, #172554 100%);
+  box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(45, 212, 191, 0.2);
+}
+
+html.dark .kaze-hero-cta {
+  background-color: #5EEAD4;
+  color: #042F2E;
+}
+html.dark .kaze-hero-cta:hover {
+  background-color: #99F6E4;
+}
+
+html.dark .kaze-spotlight-teal {
+  background: linear-gradient(155deg, rgba(13, 148, 136, 0.2) 0%, rgba(17, 24, 39, 0.92) 100%);
+  border-color: rgba(45, 212, 191, 0.3);
+}
+html.dark .kaze-spotlight-teal:hover {
+  border-color: rgba(94, 234, 212, 0.55);
+}
+
+html.dark .kaze-spotlight-sky {
+  background: linear-gradient(155deg, rgba(14, 165, 233, 0.2) 0%, rgba(17, 24, 39, 0.92) 100%);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+html.dark .kaze-spotlight-sky:hover {
+  border-color: rgba(125, 211, 252, 0.55);
+}
+
+html.dark .kaze-tile:hover {
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.5);
 }
 
 /* Core surfaces */
@@ -197,7 +306,13 @@ html.dark .border-teal-100,
 html.dark .border-teal-200,
 html.dark .border-teal-200\/80 { border-color: rgba(45, 212, 191, 0.28); }
 html.dark .border-teal-300,
-html.dark .border-teal-400 { border-color: rgba(45, 212, 191, 0.5); }
+html.dark .border-teal-400,
+html.dark .hover\:border-teal-300:hover,
+html.dark .hover\:border-teal-400:hover { border-color: rgba(45, 212, 191, 0.5); }
+
+html.dark .shadow-\[0_8px_30px_rgba\(15\,23\,42\,0\.04\)\] {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
 
 html.dark .border-sky-200,
 html.dark .border-sky-200\/70,

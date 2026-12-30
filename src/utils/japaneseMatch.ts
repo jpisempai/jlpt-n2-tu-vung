@@ -190,6 +190,66 @@ export function checkWordAnswer(
 }
 
 /**
+ * Expand optional bracket/slash reading patterns into exact normalized candidates
+ * for the Kanji → Hiragana typing quiz (e.g. "着々[と]" → ["ちゃくちゃく", "ちゃくちゃくと"],
+ * "（それ）にもかかわらず" → ["それにもかかわらず", "にもかかわらず"], "い/ゆきき" → ["いきき", "ゆきき"]).
+ */
+export function expandReadingCandidates(hiraRaw: string): string[] {
+  const cleanPunct = (s: string) =>
+    katakanaToHiragana(
+      s.replace(/[\s\u3000。、.,！？!?「」『』・：:；;"'’‘\-〜～]/g, '').toLowerCase()
+    );
+
+  const raw = String(hiraRaw || '').trim();
+  if (!raw) return [];
+
+  let variants: string[] = [''];
+  // Handle single-char slash alternative like い/ゆきき
+  const parts = raw.split(/(\[[^\]]*\]|[（(][^）)]*[）)])/).filter(Boolean);
+
+  for (const part of parts) {
+    const isBracket = /^\[[^\]]*\]$/.test(part) || /^[（(][^）)]*[）)]$/.test(part);
+    if (isBracket) {
+      const inner = part.slice(1, -1);
+      const opts = ['', ...inner.split(/[／/・,、]/).map((o) => cleanPunct(o)).filter(Boolean)];
+      const next: string[] = [];
+      for (const v of variants) {
+        for (const o of opts) next.push(v + o);
+      }
+      variants = next;
+    } else if (/^[\u3040-\u309f\u30a0-\u30ff]\/[\u3040-\u309f\u30a0-\u30ff]/.test(part)) {
+      const m = part.match(/^([\u3040-\u309f\u30a0-\u30ff])\/([\u3040-\u309f\u30a0-\u30ff])(.*)$/);
+      if (m) {
+        const opts = [cleanPunct(m[1] + m[3]), cleanPunct(m[2] + m[3])];
+        const next: string[] = [];
+        for (const v of variants) {
+          for (const o of opts) next.push(v + o);
+        }
+        variants = next;
+      } else {
+        variants = variants.map((v) => v + cleanPunct(part));
+      }
+    } else {
+      const seg = cleanPunct(part);
+      variants = variants.map((v) => v + seg);
+    }
+  }
+
+  return Array.from(new Set(variants.filter(Boolean)));
+}
+
+export function checkReadingAnswer(userInput: string, targetHira: string): boolean {
+  const normUser = katakanaToHiragana(
+    String(userInput || '')
+      .replace(/[\s\u3000。、.,！？!?「」『』・：:；;"'’‘\-〜～]/g, '')
+      .toLowerCase()
+  );
+  if (!normUser) return false;
+  const candidates = expandReadingCandidates(targetHira);
+  return candidates.includes(normUser);
+}
+
+/**
  * Compute simple normalized character overlap similarity (0..100) for spoken sentences.
  * Checks if either full Kanji or target word's Hiragana reading appears in transcript.
  */
@@ -267,30 +327,72 @@ export const DISTRACTOR_PARTICLES = [
   'ほど',
 ];
 
+const STAR_PARTICLES = new Set([
+  'は', 'が', 'を', 'に', 'で', 'へ', 'と', 'も', 'の', 'や', 'か', 'ね', 'よ', 'から', 'まで', 'より',
+]);
+
 /**
- * Group a sentence's token array into exactly 4 contiguous chunks for JLPT N2 ★-slot practice.
- * Returns { prefix, chunks[4], suffix, starIndex }.
+ * Extract an authentic JLPT N2 問題8 ★-slot window from a sentence's token array.
+ * Leaves fixed surrounding context (`prefix` and/or `suffix`) so only 4 contiguous chunks are blanked out.
+ * Returns { prefix, chunks[4], suffix, starIndex } or null if the sentence is too short (< 5 tokens).
  */
 export function buildStarChunks(tokens: SentenceToken[]): {
+  prefix: string;
   chunks: string[];
+  suffix: string;
   starIndex: number;
 } | null {
-  const texts = tokens.map((t) => t.text).filter(Boolean);
-  if (texts.length < 4) return null;
+  const texts = tokens.map((t) => t.text.trim()).filter(Boolean);
+  const n = texts.length;
+  if (n < 5) return null;
 
-  // Group into 4 roughly equal contiguous segments
-  const total = texts.length;
-  const chunks: string[] = [];
-  let cursor = 0;
-  for (let i = 0; i < 4; i++) {
-    const remainingGroups = 4 - i;
-    const remainingItems = total - cursor;
-    const size = Math.ceil(remainingItems / remainingGroups);
-    chunks.push(texts.slice(cursor, cursor + size).join(''));
-    cursor += size;
+  const maxStart = n - 5; // guarantees non-empty suffix containing the sentence ending
+  let best: { start: number; score: number } | null = null;
+
+  for (let start = 0; start <= maxStart; start++) {
+    const prefix = texts.slice(0, start).join('');
+    const chunks = texts.slice(start, start + 4);
+    const suffix = texts.slice(start + 4).join('');
+
+    if (new Set(chunks).size < 4) continue;
+    // Never let a choice end with sentence-final punctuation (keeps the ending fixed in suffix)
+    if (chunks.some((c) => /[。？！?!]$/.test(c))) continue;
+    // Suffix must contain real text, not just punctuation
+    if (suffix.replace(/[。、？！?!\s]/g, '').length < 1) continue;
+
+    let score = 0;
+    // Strongly prefer having BOTH prefix AND suffix (authentic JLPT N2 問題8 format)
+    if (prefix.length >= 2 && suffix.length >= 2) score += 100;
+    else if (suffix.length >= 3) score += 60;
+    else if (prefix.length >= 2) score += 40;
+
+    // Prefer short, natural chunks (avoid giant clause chunks)
+    const maxLen = Math.max(...chunks.map((c) => c.length));
+    if (maxLen <= 6) score += 30;
+    else if (maxLen <= 9) score += 15;
+    else score -= (maxLen - 9) * 5;
+
+    // Penalize trailing commas or awkward 1-char non-particle kana fragments
+    for (const c of chunks) {
+      if (/[、,]$/.test(c)) score -= 12;
+      if (/^[ぁ-ん]$/.test(c) && !STAR_PARTICLES.has(c)) score -= 12;
+    }
+
+    // Prefer balanced middle placement
+    const center = (n - 4) / 2;
+    score -= Math.abs(start - center) * 3;
+
+    if (!best || score > best.score) {
+      best = { start, score };
+    }
   }
 
-  if (chunks.length !== 4 || new Set(chunks).size < 3) return null;
-  const starIndex = Math.floor(Math.random() * 4);
-  return { chunks, starIndex };
+  if (!best) return null;
+  const { start } = best;
+  return {
+    prefix: texts.slice(0, start).join(''),
+    chunks: texts.slice(start, start + 4),
+    suffix: texts.slice(start + 4).join(''),
+    starIndex: Math.floor(Math.random() * 4),
+  };
 }

@@ -29,6 +29,7 @@ export interface VocabItem {
 }
 
 export type StudyMode =
+  | 'home'
   | 'flashcard'
   | 'quiz'
   | 'match'

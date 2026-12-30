@@ -52,7 +52,9 @@ interface BankToken {
 }
 
 interface StarChallenge {
+  prefix: string;
   chunks: string[];
+  suffix: string;
   starIndex: number;
   options: { uid: string; text: string }[];
 }
@@ -115,7 +117,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   const exercises = useMemo<SentenceExercise[]>(() => {
     const list: SentenceExercise[] = [];
     words.forEach((w) => {
-      if (w.tokens && w.tokens.length >= (format === 'star' ? 4 : 3)) {
+      if (w.tokens && (format === 'star' ? w.tokens.length >= 5 && Boolean(buildStarChunks(w.tokens)) : w.tokens.length >= 3)) {
         list.push({
           uid: `${w.id}-main`,
           wordId: w.id,
@@ -133,7 +135,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
       }
       if (includeExtras && w.extraExamples && w.extraExamples.length > 0) {
         w.extraExamples.forEach((ex, i) => {
-          if (ex.tokens && ex.tokens.length >= (format === 'star' ? 4 : 3)) {
+          if (ex.tokens && (format === 'star' ? ex.tokens.length >= 5 && Boolean(buildStarChunks(ex.tokens)) : ex.tokens.length >= 3)) {
             list.push({
               uid: `${w.id}-ext-${i}`,
               wordId: w.id,
@@ -231,7 +233,13 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
     const options = shuffleArray(
       built.chunks.map((text, i) => ({ uid: `${item.uid}-sc-${i}`, text }))
     );
-    setStarData({ chunks: built.chunks, starIndex: built.starIndex, options });
+    setStarData({
+      prefix: built.prefix,
+      chunks: built.chunks,
+      suffix: built.suffix,
+      starIndex: built.starIndex,
+      options,
+    });
     setStarOrder([null, null, null, null]);
     setStarPickedAnswer(null);
     setStarResult('idle');
@@ -411,9 +419,9 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
   const isSolved = format === 'full' ? checkState === 'correct' : starResult === 'correct';
 
   return (
-    <div className="max-w-2xl mx-auto space-y-3">
+    <div className="max-w-2xl mx-auto space-y-2">
       {/* Slim top meta + inline Prev/Next */}
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 min-h-[36px]">
+      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 min-h-[32px]">
         <div className="flex items-center gap-2 tabular-nums min-w-0 truncate">
           <span className="font-semibold text-slate-900">
             Câu {index + 1}/{deck.length}
@@ -453,7 +461,7 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
       </div>
 
       {/* Prompt Card */}
-      <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 space-y-3.5 shadow-[0_8px_28px_rgba(15,23,42,0.04)]">
+      <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 space-y-2.5 shadow-[0_6px_22px_rgba(15,23,42,0.04)]">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <p className="text-xs font-medium text-slate-400">
@@ -623,8 +631,11 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
         ) : (
           /* JLPT N2 ★-slot format */
           starData && (
-            <div className="space-y-3.5">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="space-y-3">
+              <div className="font-jp text-base sm:text-lg leading-loose text-slate-900 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 py-1">
+                {starData.prefix && (
+                  <span className="font-medium">{starData.prefix}</span>
+                )}
                 {starOrder.map((slot, sIdx) => {
                   const isStar = sIdx === starData.starIndex;
                   const isOk =
@@ -635,31 +646,31 @@ export const SentenceBuilderMode: React.FC<SentenceBuilderModeProps> = ({
                       key={sIdx}
                       type="button"
                       onClick={() => slot && handleRemoveStarSlot(sIdx)}
-                      className={`min-h-[58px] px-2.5 py-2 rounded-2xl border-2 text-center font-jp text-sm font-medium flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                      className={`inline-flex items-center justify-center min-w-[54px] sm:min-w-[66px] min-h-[38px] px-2 border-b-2 text-center font-jp text-sm font-semibold transition-all cursor-pointer ${
                         slot
                           ? starResult === 'correct'
-                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-900 rounded-t-lg'
                             : starResult === 'wrong'
                             ? isOk
-                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                              : 'bg-rose-50 border-rose-400 text-rose-900 animate-soft-shake'
+                              ? 'bg-emerald-50 border-emerald-400 text-emerald-800 rounded-t-lg'
+                              : 'bg-rose-50 border-rose-500 text-rose-900 rounded-t-lg animate-soft-shake'
                             : isStar
-                            ? 'bg-amber-50 border-amber-400 text-amber-950'
-                            : 'bg-white border-teal-400 text-slate-900'
+                            ? 'bg-amber-50 border-amber-500 text-amber-950 rounded-t-lg'
+                            : 'bg-teal-50/70 border-teal-500 text-slate-900 rounded-t-lg'
                           : isStar
-                          ? 'bg-amber-50/60 border-dashed border-amber-400 text-amber-600'
-                          : 'bg-slate-50 border-dashed border-slate-300 text-slate-400'
+                          ? 'bg-amber-50/70 border-amber-400 text-amber-700 rounded-t-lg'
+                          : 'border-slate-400 text-slate-300'
                       }`}
                     >
-                      <span className="text-[10px] font-sans font-semibold opacity-80">
-                        {isStar ? '★' : sIdx + 1}
-                      </span>
                       <span className="leading-snug break-all">
-                        {slot ? slot.text : isStar ? '★' : '___'}
+                        {slot ? (isStar ? `★ ${slot.text}` : slot.text) : isStar ? '★' : '　'}
                       </span>
                     </button>
                   );
                 })}
+                {starData.suffix && (
+                  <span className="font-medium">{starData.suffix}</span>
+                )}
               </div>
 
               <div className="space-y-2">

@@ -36,6 +36,7 @@ import { EmptyState } from '../EmptyState';
 interface ListeningSpeakingModeProps {
   words: VocabItem[];
   allWords: VocabItem[];
+  initialActivity?: SubActivity;
   onWordResult?: (wordId: string, isCorrect: boolean, source: string) => void;
   onResetFilters: () => void;
 }
@@ -86,12 +87,19 @@ const SESSION_SIZE = 15;
 export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
   words,
   allWords,
+  initialActivity,
   onWordResult,
   onResetFilters,
 }) => {
-  const [activity, setActivity] = useState<SubActivity>('sentence-mcq');
+  const [activity, setActivity] = useState<SubActivity>(initialActivity ?? 'sentence-mcq');
   const [listenTarget, setListenTarget] = useState<ListenTarget>('vi');
   const [includeExtras, setIncludeExtras] = useState(true);
+
+  useEffect(() => {
+    if (initialActivity) {
+      setActivity(initialActivity);
+    }
+  }, [initialActivity]);
 
   // Build sentence entries from filtered pool
   const entries = useMemo<SentenceEntry[]>(() => {
@@ -461,9 +469,9 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
       : null;
 
   return (
-    <div className="max-w-xl mx-auto space-y-3">
+    <div className="max-w-xl mx-auto space-y-2">
       {/* Slim top stats & inline Next/Prev buttons */}
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[36px]">
+      <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[32px]">
         <div className="flex items-center gap-2 tabular-nums">
           <span className="font-semibold text-slate-900">
             {activity === 'sentence-mcq' && !mcqDone && curMcq
@@ -584,8 +592,8 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
             </button>
           </div>
         ) : curMcq ? (
-          <div className="space-y-3">
-            <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 text-center shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-3">
+          <div className="space-y-2">
+            <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 text-center shadow-[0_6px_22px_rgba(15,23,42,0.04)] space-y-2.5">
               <p className="text-xs font-medium text-slate-400">
                 {curMcq.mode === 'jp'
                   ? 'Nghe kỹ cả câu để phân biệt trợ từ, thì và phủ định'
@@ -680,7 +688,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                         curMcq.mode === 'jp' ? 'Nghe câu JP' : 'Nghe câu VI'
                       );
                     }}
-                    className={`min-h-[52px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${cls}`}
                   >
                     <div className="min-w-0 space-y-0.5">
                       <span
@@ -708,8 +716,8 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
 
       {/* ==================== 2. DICTATION (TYPING WORD) ==================== */}
       {activity === 'dictation' && curDict && curDict.masked && (
-        <div className="space-y-3">
-          <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-3.5 text-center">
+        <div className="space-y-2">
+          <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_rgba(15,23,42,0.04)] space-y-2.5 text-center">
             <div className="flex items-center justify-center gap-2">
               <button
                 type="button"
@@ -844,7 +852,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
       {activity === 'speaking' && curSpeak && (
         <div className="space-y-3">
           {/* Sentence card */}
-          <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 space-y-3.5 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
+          <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 space-y-2.5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] text-center">
             {shadowRunning && (
               <p
                 className={`text-xs font-semibold ${
@@ -1107,8 +1115,8 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
         )}
 
         {/* Sub-activity selector + extra toggle */}
-        <div className="flex items-center gap-2">
-          <div className="flex-1 grid grid-cols-3 gap-1 p-1 bg-slate-200/65 rounded-xl text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="flex-1 grid grid-cols-3 gap-1 p-1 bg-slate-200/65 rounded-xl text-[11px] sm:text-xs">
             {[
               { id: 'sentence-mcq' as SubActivity, label: 'Nghe câu', icon: Headphones },
               { id: 'dictation' as SubActivity, label: 'Chép từ', icon: Keyboard },
@@ -1118,7 +1126,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
                 key={id}
                 type="button"
                 onClick={() => setActivity(id)}
-                className={`min-h-[36px] px-2 rounded-lg font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[36px] min-w-0 px-1.5 sm:px-2 rounded-lg font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                   activity === id
                     ? 'bg-white text-teal-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1133,7 +1141,7 @@ export const ListeningSpeakingMode: React.FC<ListeningSpeakingModeProps> = ({
           <button
             type="button"
             onClick={() => setIncludeExtras((v) => !v)}
-            className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[34px] sm:min-h-[36px] self-center px-3 rounded-xl text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               includeExtras
                 ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
                 : 'bg-white border border-slate-200 text-slate-600'

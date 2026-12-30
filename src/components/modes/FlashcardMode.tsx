@@ -120,7 +120,7 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
     : `Bài ${current.lesson}`;
 
   return (
-    <div className="max-w-xl mx-auto flex flex-col gap-4">
+    <div className="max-w-xl mx-auto flex flex-col gap-2.5">
       {/* Top compact toolbar */}
       <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
         <div className="flex items-center gap-2 min-w-0">
@@ -185,13 +185,13 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
               setIsFlipped((f) => !f);
             }
           }}
-          className={`relative w-full min-h-[380px] sm:min-h-[420px] transform-style-3d transition-transform duration-500 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-3xl ${
+          className={`relative w-full min-h-[265px] sm:min-h-[320px] transform-style-3d transition-transform duration-500 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-2xl ${
             isFlipped ? 'rotate-y-180' : ''
           }`}
           style={{ transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' }}
         >
           {/* FRONT FACE */}
-          <div className="absolute inset-0 backface-hidden bg-white border border-slate-200/85 rounded-3xl shadow-[0_8px_30px_rgba(15,23,42,0.05)] p-6 sm:p-8 flex flex-col justify-between">
+          <div className="absolute inset-0 backface-hidden bg-white border border-slate-200/85 rounded-2xl shadow-[0_6px_24px_rgba(15,23,42,0.05)] p-4 sm:p-6 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-500 truncate">
                 {current.pos} · {current.lessonTitle}
@@ -260,7 +260,7 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
           </div>
 
           {/* BACK FACE */}
-          <div className="absolute inset-0 backface-hidden rotate-y-180 bg-white border border-teal-200/80 rounded-3xl shadow-[0_8px_30px_rgba(13,148,136,0.08)] p-5 sm:p-7 flex flex-col justify-between overflow-y-auto">
+          <div className="absolute inset-0 backface-hidden rotate-y-180 bg-white border border-teal-200/80 rounded-2xl shadow-[0_6px_24px_rgba(13,148,136,0.08)] p-4 sm:p-5 flex flex-col justify-between overflow-y-auto">
             <div>
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div className="min-w-0">
@@ -392,11 +392,8 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
 
       {/* Spaced Repetition (SRS) Rating Bar when card is flipped */}
       {isFlipped && (
-        <div className="space-y-1.5 animate-gentle-in">
-          <p className="text-[11px] font-medium text-slate-500 text-center">
-            Mức độ nhớ để lên lịch ôn lại:
-          </p>
-          <div className="grid grid-cols-4 gap-2">
+        <div className="space-y-1 animate-gentle-in">
+          <div className="grid grid-cols-4 gap-1.5">
             {(
               [
                 {
@@ -428,12 +425,12 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
                   onRateWord(current.id, btn.rating);
                   handleNext();
                 }}
-                className={`min-h-[50px] px-2 py-1.5 rounded-xl border flex flex-col items-center justify-center transition-colors cursor-pointer active:scale-[0.98] ${btn.cls}`}
+                className={`min-h-[44px] px-2 py-1 rounded-xl border flex flex-col items-center justify-center transition-colors cursor-pointer active:scale-[0.98] ${btn.cls}`}
               >
-                <span className="text-xs sm:text-sm font-semibold leading-tight">
+                <span className="text-xs font-semibold leading-tight">
                   {btn.label}
                 </span>
-                <span className="text-[10px] opacity-80 tabular-nums mt-0.5">
+                <span className="text-[10px] opacity-80 tabular-nums">
                   {formatIntervalLabel(srsMap[current.id], btn.rating)}
                 </span>
               </button>
@@ -443,11 +440,11 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
       )}
 
       {/* Navigation buttons */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-1">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <button
           type="button"
           onClick={handlePrev}
-          className="min-h-[48px] px-4 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+          className="min-h-[42px] px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Trước</span>
@@ -456,16 +453,16 @@ export const FlashcardMode: React.FC<FlashcardModeProps> = ({
         <button
           type="button"
           onClick={() => setIsFlipped((f) => !f)}
-          className="min-h-[48px] px-5 rounded-xl bg-teal-600 text-white hover:bg-teal-700 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98]"
+          className="min-h-[42px] px-5 rounded-xl bg-teal-600 text-white hover:bg-teal-700 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
         >
-          <RotateCw className="w-4 h-4" />
+          <RotateCw className="w-3.5 h-3.5" />
           <span>Lật thẻ</span>
         </button>
 
         <button
           type="button"
           onClick={handleNext}
-          className="min-h-[48px] px-4 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98]"
+          className="min-h-[42px] px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-[0.98]"
         >
           <span>Sau</span>
           <ChevronRight className="w-4 h-4" />

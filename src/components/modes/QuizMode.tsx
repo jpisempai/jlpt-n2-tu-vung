@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   Check,
@@ -9,16 +9,21 @@ import {
   Trophy,
   Star,
   Headphones,
+  Keyboard,
+  Lightbulb,
 } from 'lucide-react';
 import { QuizDirection, VocabItem } from '../../types';
 import { shuffleArray } from '../../data/vocabData';
 import { speakJapanese } from '../../utils/tts';
+import { checkReadingAnswer, expandReadingCandidates } from '../../utils/japaneseMatch';
 import { EmptyState } from '../EmptyState';
 
 interface QuizModeProps {
   words: VocabItem[];
   allWords: VocabItem[];
   hardSet: Set<string>;
+  initialDirection?: QuizDirection;
+  initialReadingStyle?: 'mcq' | 'type';
   onToggleHard: (id: string) => void;
   onWordResult?: (wordId: string, isCorrect: boolean, source: string) => void;
   onResetFilters: () => void;
@@ -31,6 +36,12 @@ const DIRECTIONS: { id: QuizDirection; label: string }[] = [
   { id: 'kanji-hira', label: 'Kanji → Hira' },
   { id: 'hira-kanji', label: 'Hira → Kanji' },
 ];
+
+const KANJI_CHAR_RE = /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF々]/;
+
+function hasKanji(word: VocabItem): boolean {
+  return KANJI_CHAR_RE.test(word.kanji) && word.kanji.trim() !== word.hira.trim();
+}
 
 const SESSION_SIZES: { value: number; label: string }[] = [
   { value: 10, label: '10' },
@@ -95,11 +106,19 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   words,
   allWords,
   hardSet,
+  initialDirection,
+  initialReadingStyle,
   onToggleHard,
   onWordResult,
   onResetFilters,
 }) => {
-  const [direction, setDirection] = useState<QuizDirection>('jp-vi');
+  const [direction, setDirection] = useState<QuizDirection>(initialDirection ?? 'jp-vi');
+  const [readingStyle, setReadingStyle] = useState<'mcq' | 'type'>(initialReadingStyle ?? 'mcq');
+  const [typedValue, setTypedValue] = useState('');
+  const [typedStatus, setTypedStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [hintLevel, setHintLevel] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
   const [sessionSize, setSessionSize] = useState<number>(20);
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -112,14 +131,33 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const [isFinished, setIsFinished] = useState(false);
   const [reviewingWrong, setReviewingWrong] = useState(false);
 
+  useEffect(() => {
+    if (initialDirection) setDirection(initialDirection);
+    if (initialReadingStyle) setReadingStyle(initialReadingStyle);
+  }, [initialDirection, initialReadingStyle]);
+
+  const isKanjiMode = direction === 'kanji-hira' || direction === 'hira-kanji';
+  const eligibleWords = useMemo(
+    () => (isKanjiMode ? words.filter(hasKanji) : words),
+    [words, isKanjiMode]
+  );
+  const eligibleAllWords = useMemo(
+    () => (isKanjiMode ? allWords.filter(hasKanji) : allWords),
+    [allWords, isKanjiMode]
+  );
+
   const wordsSignature = useMemo(() => words.map((w) => w.id).join(','), [words]);
 
   const startSession = (source: VocabItem[], isWrongReview = false, limitOverride?: number) => {
+    const filteredSource = isKanjiMode ? source.filter(hasKanji) : source;
     const limit = isWrongReview ? 0 : limitOverride ?? sessionSize;
-    const built = buildQuestions(source, allWords, limit);
+    const built = buildQuestions(filteredSource, eligibleAllWords, limit);
     setQuestions(built);
     setQIndex(0);
     setSelectedId(null);
+    setTypedValue('');
+    setTypedStatus('idle');
+    setHintLevel(0);
     setScore(0);
     setStreak(0);
     setBestStreak(0);
@@ -129,21 +167,32 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   };
 
   useEffect(() => {
-    if (words.length > 0) {
-      startSession(words, false, sessionSize);
+    if (eligibleWords.length > 0) {
+      startSession(eligibleWords, false, sessionSize);
     } else {
       setQuestions([]);
     }
-  }, [wordsSignature, direction, sessionSize]);
+  }, [wordsSignature, direction, sessionSize, readingStyle, isKanjiMode]);
 
   const currentQ = questions[qIndex];
-  const isAnswered = selectedId !== null;
-  const isCorrect = currentQ && selectedId === currentQ.target.id;
   const isListening = direction === 'listen-vi';
+  const isReadingTyping = direction === 'kanji-hira' && readingStyle === 'type';
+  const isAnswered = isReadingTyping ? typedStatus !== 'idle' : selectedId !== null;
+  const isCorrect = isReadingTyping
+    ? typedStatus === 'correct'
+    : Boolean(currentQ && selectedId === currentQ.target.id);
 
-  // Auto speak Japanese prompt (always auto-speak on listen-vi mode)
+  // Focus input when entering a new typing question
   useEffect(() => {
-    if (!currentQ || isFinished) return;
+    if (isReadingTyping && typedStatus === 'idle' && !isFinished) {
+      const t = window.setTimeout(() => inputRef.current?.focus(), 60);
+      return () => clearTimeout(t);
+    }
+  }, [isReadingTyping, qIndex, typedStatus, isFinished]);
+
+  // Auto speak Japanese prompt (disabled before answering in Kanji→Hira typing so learner recalls reading)
+  useEffect(() => {
+    if (!currentQ || isFinished || isReadingTyping) return;
     if (!isListening && !autoSpeak) return;
     if (
       direction === 'jp-vi' ||
@@ -156,10 +205,63 @@ export const QuizMode: React.FC<QuizModeProps> = ({
       }, 180);
       return () => clearTimeout(t);
     }
-  }, [qIndex, direction, isFinished, autoSpeak, isListening, currentQ?.target.id]);
+  }, [qIndex, direction, isFinished, autoSpeak, isListening, isReadingTyping, currentQ?.target.id]);
 
   if (words.length === 0) {
     return <EmptyState onResetFilters={onResetFilters} />;
+  }
+
+  const directionBar = (
+    <div className="grid grid-cols-6 sm:grid-cols-5 gap-1 p-1 bg-slate-200/60 rounded-xl">
+      {DIRECTIONS.map((d, idx) => (
+        <button
+          key={d.id}
+          type="button"
+          onClick={() => setDirection(d.id)}
+          className={`min-h-[36px] min-w-0 px-1.5 sm:px-2 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+            idx < 3 ? 'col-span-2 sm:col-span-1' : 'col-span-3 sm:col-span-1'
+          } ${
+            direction === d.id
+              ? 'bg-white text-teal-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          {d.id === 'listen-vi' && (
+            <Headphones className="w-3.5 h-3.5 shrink-0 hidden min-[380px]:inline" />
+          )}
+          <span>{d.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  if (eligibleWords.length === 0) {
+    return (
+      <div className="max-w-xl mx-auto space-y-3">
+        <div className="bg-white border border-slate-200/85 rounded-2xl p-6 text-center space-y-3">
+          <p className="text-sm font-medium text-slate-700">
+            Bộ lọc hiện tại không có từ nào chứa Kanji để kiểm tra {direction === 'kanji-hira' ? 'Kanji → Hira' : 'Hira → Kanji'}.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDirection('jp-vi')}
+              className="min-h-[40px] px-4 rounded-xl bg-teal-600 text-white hover:bg-teal-700 text-xs font-semibold cursor-pointer"
+            >
+              Chuyển sang Nhật → Việt
+            </button>
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="min-h-[40px] px-4 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200/80 text-xs font-medium cursor-pointer"
+            >
+              Xóa bộ lọc
+            </button>
+          </div>
+        </div>
+        {directionBar}
+      </div>
+    );
   }
 
   const handleSelectOption = (option: VocabItem) => {
@@ -167,12 +269,10 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     setSelectedId(option.id);
     const ok = option.id === currentQ.target.id;
     if (ok) {
+      const nextStreak = streak + 1;
       setScore((s) => s + 1);
-      setStreak((prev) => {
-        const next = prev + 1;
-        setBestStreak((b) => Math.max(b, next));
-        return next;
-      });
+      setStreak(nextStreak);
+      setBestStreak((b) => Math.max(b, nextStreak));
     } else {
       setStreak(0);
       setWrongItems((prev) =>
@@ -191,12 +291,47 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     }
   };
 
+  const recordTypedResult = (ok: boolean) => {
+    if (!currentQ || typedStatus !== 'idle') return;
+    setTypedStatus(ok ? 'correct' : 'wrong');
+    if (ok) {
+      const nextStreak = streak + 1;
+      setScore((s) => s + 1);
+      setStreak(nextStreak);
+      setBestStreak((b) => Math.max(b, nextStreak));
+    } else {
+      setStreak(0);
+      setWrongItems((prev) =>
+        prev.some((w) => w.id === currentQ.target.id)
+          ? prev
+          : [...prev, currentQ.target]
+      );
+    }
+    onWordResult?.(currentQ.target.id, ok, 'Quiz tự gõ');
+    speakJapanese(currentQ.target.kanji);
+  };
+
+  const handleSubmitTyped = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!currentQ || typedStatus !== 'idle' || !typedValue.trim()) return;
+    const ok = checkReadingAnswer(typedValue, currentQ.target.hira);
+    recordTypedResult(ok);
+  };
+
+  const handleGiveUpTyped = () => {
+    if (!currentQ || typedStatus !== 'idle') return;
+    recordTypedResult(false);
+  };
+
   const handleNext = () => {
     if (qIndex + 1 >= questions.length) {
       setIsFinished(true);
     } else {
       setQIndex((i) => i + 1);
       setSelectedId(null);
+      setTypedValue('');
+      setTypedStatus('idle');
+      setHintLevel(0);
     }
   };
 
@@ -228,7 +363,12 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           isJp: false,
         };
       case 'kanji-hira':
-        return { label: 'Chọn cách đọc Hiragana đúng', main: target.kanji, sub: '', isJp: true };
+        return {
+          label: isReadingTyping ? 'Gõ cách đọc Hiragana đúng' : 'Chọn cách đọc Hiragana đúng',
+          main: target.kanji,
+          sub: isReadingTyping ? target.meaning : '',
+          isJp: true,
+        };
       case 'hira-kanji':
         return { label: 'Chọn chữ Kanji tương ứng', main: target.hira, sub: target.meaning, isJp: true };
     }
@@ -278,7 +418,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           )}
           <button
             type="button"
-            onClick={() => startSession(words, false, sessionSize)}
+            onClick={() => startSession(eligibleWords, false, sessionSize)}
             className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl bg-teal-600 text-white hover:bg-teal-700 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
@@ -320,10 +460,10 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const progressPct = ((qIndex + (isAnswered ? 1 : 0)) / questions.length) * 100;
 
   return (
-    <div className="max-w-xl mx-auto space-y-3">
+    <div className="max-w-xl mx-auto space-y-2">
       {/* Slim top stats & inline Next button */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[36px]">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[32px]">
           <div className="flex items-center gap-2 tabular-nums">
             <span className="font-semibold text-slate-900">
               Câu {qIndex + 1}/{questions.length}
@@ -358,9 +498,9 @@ export const QuizMode: React.FC<QuizModeProps> = ({
       </div>
 
       {/* Question Card */}
-      <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-7 shadow-[0_8px_28px_rgba(15,23,42,0.04)] text-center">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="text-xs font-medium text-slate-400">
+      <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] text-center">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <span className="text-[11px] font-medium text-slate-400">
             {reviewingWrong ? 'Ôn câu sai · ' : ''}
             {prompt.label}
           </span>
@@ -413,7 +553,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           <>
             <p
               className={`font-semibold text-slate-900 leading-tight ${
-                prompt.isJp ? 'font-jp text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'
+                prompt.isJp ? 'font-jp text-3xl sm:text-5xl' : 'text-xl sm:text-3xl'
               }`}
             >
               {prompt.main}
@@ -421,7 +561,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
 
             {prompt.sub && (
               <p
-                className={`mt-1.5 text-sm text-slate-500 ${
+                className={`mt-1 text-xs sm:text-sm text-slate-500 ${
                   prompt.isJp && (direction === 'jp-vi' || direction === 'listen-vi')
                     ? 'font-jp'
                     : ''
@@ -431,15 +571,29 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               </p>
             )}
 
-            <div className="mt-4 flex justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => speakJapanese(currentQ.target.kanji)}
-                className="min-h-[38px] px-4 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span>Nghe phát âm</span>
-              </button>
+            <div className="mt-2.5 flex justify-center gap-2">
+              {(!isReadingTyping || isAnswered) && (
+                <button
+                  type="button"
+                  onClick={() => speakJapanese(currentQ.target.kanji)}
+                  className="min-h-[38px] px-4 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>Nghe phát âm</span>
+                </button>
+              )}
+              {isReadingTyping && !isAnswered && (
+                <button
+                  type="button"
+                  onClick={() => setHintLevel((h) => Math.min(2, h + 1))}
+                  className="min-h-[38px] px-3.5 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {hintLevel === 0 ? 'Gợi ý chữ đầu' : hintLevel === 1 ? 'Gợi ý thêm' : 'Đã hiện gợi ý'}
+                  </span>
+                </button>
+              )}
               {isListening && (
                 <button
                   type="button"
@@ -450,60 +604,124 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 </button>
               )}
             </div>
+
+            {isReadingTyping && !isAnswered && hintLevel > 0 && (() => {
+              const primary = expandReadingCandidates(currentQ.target.hira)[0] || currentQ.target.hira;
+              const revealed = hintLevel === 1 ? primary.slice(0, 1) : primary.slice(0, Math.min(2, primary.length));
+              return (
+                <p className="mt-2.5 text-xs font-medium text-amber-700 tabular-nums animate-gentle-in">
+                  Gợi ý: <span className="font-jp font-semibold text-sm">{revealed}</span>
+                  {' ・'.repeat(Math.max(0, primary.length - revealed.length))} ({primary.length} ký tự)
+                </p>
+              );
+            })()}
           </>
         )}
       </div>
 
-      {/* Options */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {currentQ.options.map((opt) => {
-          const { main, sub, isJp } = renderOptionLabel(opt);
-          const isThisCorrect = opt.id === currentQ.target.id;
-          const isThisSelected = opt.id === selectedId;
-
-          let btnStyle =
-            'bg-white border-slate-200/90 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40';
-          if (isAnswered) {
-            if (isThisCorrect) {
-              btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-900';
-            } else if (isThisSelected) {
-              btnStyle = 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake';
+      {/* Options or Typing Input */}
+      {isReadingTyping ? (
+        <form
+          onSubmit={(e) => {
+            if (isAnswered) {
+              e.preventDefault();
+              handleNext();
             } else {
-              btnStyle = 'bg-slate-50 border-slate-200/60 text-slate-400';
+              handleSubmitTyped(e);
             }
-          }
+          }}
+          className="space-y-2"
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            value={typedValue}
+            disabled={isAnswered}
+            onChange={(e) => setTypedValue(e.target.value)}
+            placeholder="Nhập cách đọc Hiragana (ví dụ: けいけん)..."
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            className={`w-full h-11 px-4 rounded-xl border font-jp text-base sm:text-lg text-center transition-colors focus:outline-none focus:ring-2 ${
+              typedStatus === 'correct'
+                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                : typedStatus === 'wrong'
+                ? 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake'
+                : 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:ring-teal-500/20'
+            }`}
+          />
+          {!isAnswered && (
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <button
+                type="submit"
+                disabled={!typedValue.trim()}
+                className="min-h-[42px] px-5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                Kiểm tra
+              </button>
+              <button
+                type="button"
+                onClick={handleGiveUpTyped}
+                className="min-h-[42px] px-4 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Không nhớ
+              </button>
+            </div>
+          )}
+        </form>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {currentQ.options.map((opt) => {
+            const { main, sub, isJp } = renderOptionLabel(opt);
+            const isThisCorrect = opt.id === currentQ.target.id;
+            const isThisSelected = opt.id === selectedId;
 
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              disabled={isAnswered}
-              onClick={() => handleSelectOption(opt)}
-              className={`min-h-[54px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
-            >
-              <div className="min-w-0">
-                <p className={`font-medium leading-snug ${isJp ? 'font-jp text-lg' : 'text-sm sm:text-[15px]'}`}>
-                  {main}
-                </p>
-                {sub && isAnswered && (
-                  <p className="font-jp text-xs text-slate-500 mt-0.5">{sub}</p>
+            let btnStyle =
+              'bg-white border-slate-200/90 text-slate-800 hover:border-teal-400 hover:bg-teal-50/40';
+            if (isAnswered) {
+              if (isThisCorrect) {
+                btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+              } else if (isThisSelected) {
+                btnStyle = 'bg-rose-50 border-rose-500 text-rose-900 animate-soft-shake';
+              } else {
+                btnStyle = 'bg-slate-50 border-slate-200/60 text-slate-400';
+              }
+            }
+
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={isAnswered}
+                onClick={() => handleSelectOption(opt)}
+                className={`min-h-[46px] px-3.5 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
+              >
+                <div className="min-w-0">
+                  <p className={`font-medium leading-snug ${isJp ? 'font-jp text-lg' : 'text-sm sm:text-[15px]'}`}>
+                    {main}
+                  </p>
+                  {sub && isAnswered && (
+                    <p className="font-jp text-xs text-slate-500 mt-0.5">{sub}</p>
+                  )}
+                </div>
+                {isAnswered && isThisCorrect && (
+                  <Check className="w-5 h-5 text-emerald-600 shrink-0" />
                 )}
-              </div>
-              {isAnswered && isThisCorrect && (
-                <Check className="w-5 h-5 text-emerald-600 shrink-0" />
-              )}
-              {isAnswered && isThisSelected && !isThisCorrect && (
-                <X className="w-5 h-5 text-rose-600 shrink-0" />
-              )}
-            </button>
-          );
-        })}
-      </div>
+                {isAnswered && isThisSelected && !isThisCorrect && (
+                  <X className="w-5 h-5 text-rose-600 shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Feedback */}
       {isAnswered && (
         <div
-          className={`rounded-2xl p-3.5 animate-gentle-in border ${
+          className={`rounded-xl p-2.5 sm:p-3 animate-gentle-in border ${
             isCorrect
               ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
               : 'bg-rose-50/80 border-rose-200 text-rose-900'
@@ -537,27 +755,39 @@ export const QuizMode: React.FC<QuizModeProps> = ({
       )}
 
       {/* Controls moved below playable content */}
-      <div className="pt-2 space-y-2.5 border-t border-slate-200/60">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl">
-          {DIRECTIONS.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => setDirection(d.id)}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 flex items-center justify-center gap-1 transition-colors cursor-pointer flex-1 ${
-                direction === d.id
-                  ? 'bg-white text-teal-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {d.id === 'listen-vi' && <Headphones className="w-3.5 h-3.5 shrink-0" />}
-              <span>{d.label}</span>
-            </button>
-          ))}
-        </div>
+      <div className="pt-1.5 space-y-1.5 border-t border-slate-200/60">
+        {directionBar}
 
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          {words.length > 10 && (
+          {direction === 'kanji-hira' && (
+            <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setReadingStyle('mcq')}
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  readingStyle === 'mcq'
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                4 đáp án
+              </button>
+              <button
+                type="button"
+                onClick={() => setReadingStyle('type')}
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
+                  readingStyle === 'type'
+                    ? 'bg-white text-teal-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Keyboard className="w-3 h-3 shrink-0" />
+                <span>Tự gõ</span>
+              </button>
+            </div>
+          )}
+
+          {eligibleWords.length > 10 && (
             <div className="flex items-center p-0.5 bg-slate-200/60 rounded-lg">
               {SESSION_SIZES.map((s) => (
                 <button
@@ -570,13 +800,13 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {s.label} câu
+                  {s.value === 0 ? s.label : `${s.label} câu`}
                 </button>
               ))}
             </div>
           )}
 
-          {!isListening && (
+          {!isListening && !isReadingTyping && (
             <button
               type="button"
               onClick={() => setAutoSpeak((v) => !v)}

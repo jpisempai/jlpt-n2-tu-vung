@@ -366,9 +366,9 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
   const hiraHint = exercise.target.hira || exercise.target.kanji;
 
   return (
-    <div className="max-w-xl mx-auto space-y-3">
+    <div className="max-w-xl mx-auto space-y-2">
       {/* Slim top stats & inline Next button */}
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <div className="flex items-center justify-between gap-2 text-xs text-slate-600 min-h-[36px]">
           <div className="flex items-center gap-2 tabular-nums">
             <span className="font-semibold text-slate-900">
@@ -404,7 +404,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
       </div>
 
       {/* Sentence Prompt Card */}
-      <div className="bg-white border border-slate-200/85 rounded-3xl p-5 sm:p-6 shadow-[0_8px_28px_rgba(15,23,42,0.04)] space-y-3.5">
+      <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_rgba(15,23,42,0.04)] space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-slate-400">
             {reviewingWrong ? 'Ôn câu sai · ' : ''}
@@ -502,7 +502,7 @@ export const ClozeMode: React.FC<ClozeModeProps> = ({
                 type="button"
                 disabled={isAnswered}
                 onClick={() => handleSelectOption(opt)}
-                className={`min-h-[56px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
+                className={`min-h-[46px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${btnStyle}`}
               >
                 <div className="min-w-0">
                   <p className="font-jp text-lg font-medium leading-snug truncate">

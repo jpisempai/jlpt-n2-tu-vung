@@ -9,11 +9,21 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
-  <title>JLPT N2 Từ Vựng</title>
+  <title>Kaze Academy N2 – Học từ vựng JLPT N2, Shadowing &amp; SRS</title>
+  <meta name="description" content="Kaze Academy N2: học 1.655 từ vựng JLPT N2 theo 13 chương bằng Flashcard 3D SRS, Shadowing thu âm, nghe câu bẫy sát nghĩa, tự gõ Kanji → Hiragana, ghép câu ★ và Sổ ghi lỗi 3/3." />
+  <meta name="keywords" content="Kaze Academy, Kaze Academy N2, từ vựng JLPT N2, học tiếng Nhật N2, shadowing tiếng Nhật, SRS JLPT N2, flashcard N2, luyện thi JLPT N2" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Kaze Academy N2" />
+  <meta property="og:locale" content="vi_VN" />
+  <meta property="og:title" content="Kaze Academy N2 – Học từ vựng JLPT N2, Shadowing &amp; SRS" />
+  <meta property="og:description" content="Học 1.655 từ vựng JLPT N2 với Flashcard 3D SRS, Shadowing thu âm, nghe câu bẫy sát nghĩa, tự gõ Kanji → Hiragana, ghép câu ★ và Sổ ghi lỗi 3/3." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Kaze Academy N2 – Học từ vựng JLPT N2, Shadowing &amp; SRS" />
+  <meta name="twitter:description" content="Học 1.655 từ vựng JLPT N2 với Flashcard 3D SRS, Shadowing thu âm, nghe câu bẫy sát nghĩa, tự gõ Kanji → Hiragana và Sổ ghi lỗi 3/3." />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     try {
       if (localStorage.getItem('jlpt-n2-theme-v1') === 'dark') {
@@ -22,8 +32,30 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     } catch (e) {}
   </script>
   <style>
-    body { font-family: 'Inter', 'Noto Sans JP', system-ui, sans-serif; background: #F6FAFB; color: #1E293B; }
-    .font-jp { font-family: 'Noto Sans JP', 'Inter', sans-serif; }
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans JP', system-ui, sans-serif;
+      background-color: #F4F8FA;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 15% -5%, rgba(20, 184, 166, 0.11), transparent 60%),
+        radial-gradient(ellipse 65% 40% at 90% 0%, rgba(56, 189, 248, 0.11), transparent 55%);
+      background-repeat: no-repeat;
+      color: #0F172A;
+    }
+    .font-display { font-family: 'Outfit', 'Plus Jakarta Sans', 'Noto Sans JP', system-ui, sans-serif; }
+    .font-jp { font-family: 'Noto Sans JP', 'Plus Jakarta Sans', sans-serif; }
+    .kaze-brand-mark { background: linear-gradient(135deg, #0D9488 0%, #0EA5E9 100%); box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28); }
+    .kaze-hero { background: linear-gradient(125deg, #0F766E 0%, #0D9488 46%, #0284C7 100%); box-shadow: 0 14px 36px -12px rgba(13, 148, 136, 0.38); }
+    .kaze-hero-cta { background-color: #FFFFFF; color: #0F766E; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14); }
+    .kaze-hero-cta:hover { background-color: #F0FDFA; }
+    .kaze-hero-glass { background-color: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.24); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .kaze-hero-glass:hover { background-color: rgba(255, 255, 255, 0.22); }
+    .kaze-spotlight-teal { background: linear-gradient(155deg, #F0FDFA 0%, #E6FFFA 100%); border: 1px solid rgba(20, 184, 166, 0.24); }
+    .kaze-spotlight-teal:hover { border-color: rgba(13, 148, 136, 0.5); box-shadow: 0 10px 24px -10px rgba(13, 148, 136, 0.24); }
+    .kaze-spotlight-sky { background: linear-gradient(155deg, #F0F9FF 0%, #E0F2FE 100%); border: 1px solid rgba(14, 165, 233, 0.24); }
+    .kaze-spotlight-sky:hover { border-color: rgba(2, 132, 199, 0.5); box-shadow: 0 10px 24px -10px rgba(2, 132, 199, 0.22); }
+    .kaze-tile { transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+    .kaze-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(15, 23, 42, 0.14); }
+    .kaze-tile:active { transform: scale(0.98); }
     .perspective { perspective: 1200px; }
     .preserve-3d { transform-style: preserve-3d; }
     .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -31,8 +63,24 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     html.dark { color-scheme: dark; }
-    html.dark body { background: #0B1120; color: #E2E8F0; }
+    html.dark body {
+      background-color: #090E1A;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 15% -5%, rgba(20, 184, 166, 0.14), transparent 60%),
+        radial-gradient(ellipse 65% 40% at 90% 0%, rgba(56, 189, 248, 0.12), transparent 55%);
+      background-repeat: no-repeat;
+      color: #E2E8F0;
+    }
+    html.dark .kaze-hero { background: linear-gradient(125deg, #115E59 0%, #0F3D5E 55%, #172554 100%); box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.55); border: 1px solid rgba(45, 212, 191, 0.2); }
+    html.dark .kaze-hero-cta { background-color: #5EEAD4; color: #042F2E; }
+    html.dark .kaze-hero-cta:hover { background-color: #99F6E4; }
+    html.dark .kaze-spotlight-teal { background: linear-gradient(155deg, rgba(13, 148, 136, 0.2) 0%, rgba(17, 24, 39, 0.92) 100%); border-color: rgba(45, 212, 191, 0.3); }
+    html.dark .kaze-spotlight-teal:hover { border-color: rgba(94, 234, 212, 0.55); }
+    html.dark .kaze-spotlight-sky { background: linear-gradient(155deg, rgba(14, 165, 233, 0.2) 0%, rgba(17, 24, 39, 0.92) 100%); border-color: rgba(56, 189, 248, 0.3); }
+    html.dark .kaze-spotlight-sky:hover { border-color: rgba(125, 211, 252, 0.55); }
+    html.dark .kaze-tile:hover { box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.5); }
     html.dark .bg-white { background-color: #111827 !important; }
+    html.dark .bg-white\\/92 { background-color: rgba(17, 24, 39, 0.92) !important; }
     html.dark .bg-white\\/95 { background-color: rgba(17, 24, 39, 0.95) !important; }
     html.dark .bg-slate-50 { background-color: #172033 !important; }
     html.dark .bg-slate-100 { background-color: #1E293B !important; }
@@ -67,18 +115,19 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #6EE7B7 !important; }
     html.dark .text-amber-500, html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900 { color: #FCD34D !important; }
     html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-rose-800 { color: #FDA4AF !important; }
+    html.dark .hover\\:border-teal-300:hover, html.dark .hover\\:border-teal-400:hover { border-color: rgba(45, 212, 191, 0.55) !important; }
     html.dark input, html.dark select, html.dark textarea { color-scheme: dark; }
     html.dark select option { background-color: #111827; color: #E2E8F0; }
   </style>
 </head>
-<body class="min-h-screen pb-24">
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+<body class="min-h-screen pb-18">
+  <header class="sticky top-0 z-30 bg-white/92 backdrop-blur-lg border-b border-slate-200/80">
     <div class="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between gap-2">
-      <button id="brandBtn" class="font-bold text-slate-900 whitespace-nowrap">N2 Từ Vựng</button>
-      <div class="flex items-center gap-2">
-        <span id="headerStat" class="text-xs text-slate-500 tabular-nums whitespace-nowrap"></span>
-        <button id="themeToggleBtn" type="button" aria-label="Đổi giao diện sáng tối" class="min-h-[36px] min-w-[36px] rounded-lg bg-slate-100 text-slate-700 text-sm flex items-center justify-center">☾</button>
-        <button id="toggleFilterBtn" class="min-h-[36px] px-3 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap">Lọc</button>
+      <button id="brandBtn" class="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 whitespace-nowrap flex items-center gap-2 rounded-xl pr-1"><span class="kaze-brand-mark w-7 h-7 rounded-lg text-white font-jp font-bold text-sm flex items-center justify-center shrink-0">風</span><span>Kaze Academy N2</span></button>
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <span id="headerStat" class="hidden sm:inline text-xs text-slate-500 tabular-nums whitespace-nowrap"></span>
+        <button id="themeToggleBtn" type="button" aria-label="Đổi giao diện sáng tối" class="min-h-[38px] min-w-[38px] rounded-xl bg-slate-100 text-slate-700 text-sm flex items-center justify-center">☾</button>
+        <button id="toggleFilterBtn" class="min-h-[38px] px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap">Lọc</button>
       </div>
     </div>
     <div id="filterPanel" class="hidden border-t border-slate-200 bg-white">
@@ -99,7 +148,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
   <div id="errModal"></div>
 
   <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
-    <div id="bottomNav" class="max-w-3xl mx-auto grid grid-cols-6 h-16"></div>
+    <div id="bottomNav" class="max-w-3xl mx-auto grid grid-cols-6 h-14"></div>
   </nav>
 
   <script>
@@ -114,7 +163,8 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     const lnumOf = (w) => (w.lessonNum != null ? w.lessonNum : w.lesson);
     const lessonShort = (w) => (chOf(w) === 13 ? '' : 'C' + chOf(w) + ' · ') + (lnumOf(w) === 6 ? (w.lessonTitle || 'Bổ sung') : 'Bài ' + lnumOf(w));
 
-    const KANJI_RE = /[\\u4e00-\\u9faf\\u3005]/;
+    const KANJI_RE = /[\\u4e00-\\u9faf\\u3400-\\u4dbf\\uf900-\\ufaff\\u3005]/;
+    const isKanjiWord = (w) => Boolean(w && KANJI_RE.test(w.kanji) && w.kanji.trim() !== w.hira.trim());
     const HIRA_TAIL_RE = /^[\\u3040-\\u309f]{0,3}/;
     const cleanJP = (s) => String(s||'').replace(/[（(][^）)]*[）)]/g, '').replace(/[〜～]/g, '').trim();
     const normJP = (s) => cleanJP(s).replace(/[\\s\\u3000。、.,！？!?「」『』・：:；;"'’‘\\-ー—]/g, '').toLowerCase().replace(/[\\u30a1-\\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -132,6 +182,29 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       };
       if (blankText && (u === normJP(blankText) || (normJP(blankText).endsWith('する') && u === normJP(blankText).slice(0, -2)))) return true;
       return expand(target.kanji).includes(u) || expand(target.hira).includes(u);
+    }
+
+    function expandReading(hiraRaw) {
+      const cleanP = (s) => String(s||'').replace(/[\\s\\u3000。、.,！？!?「」『』・：:；;"'’‘\\-〜～]/g, '').toLowerCase().replace(/[\\u30a1-\\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      const raw = String(hiraRaw||'').trim(); if (!raw) return [];
+      let vars = [''];
+      const parts = raw.split(/(\\[[^\\]]*\\]|[（(][^）)]*[）)])/).filter(Boolean);
+      parts.forEach((part) => {
+        if (/^\\[[^\\]]*\\]$/.test(part) || /^[（(][^）)]*[）)]$/.test(part)) {
+          const opts = ['', ...part.slice(1,-1).split(/[／/・,、]/).map(cleanP).filter(Boolean)];
+          const next = []; vars.forEach((v) => opts.forEach((o) => next.push(v + o))); vars = next;
+        } else if (/^[\\u3040-\\u309f\\u30a0-\\u30ff]\\/[\\u3040-\\u309f\\u30a0-\\u30ff]/.test(part)) {
+          const m = part.match(/^([\\u3040-\\u309f\\u30a0-\\u30ff])\\/([\\u3040-\\u309f\\u30a0-\\u30ff])(.*)$/);
+          if (m) { const opts = [cleanP(m[1]+m[3]), cleanP(m[2]+m[3])]; const next = []; vars.forEach((v) => opts.forEach((o) => next.push(v + o))); vars = next; }
+          else vars = vars.map((v) => v + cleanP(part));
+        } else { const seg = cleanP(part); vars = vars.map((v) => v + seg); }
+      });
+      return [...new Set(vars.filter(Boolean))];
+    }
+    function checkReading(input, targetHira) {
+      const u = String(input||'').replace(/[\\s\\u3000。、.,！？!?「」『』・：:；;"'’‘\\-〜～]/g, '').toLowerCase().replace(/[\\u30a1-\\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      if (!u) return false;
+      return expandReading(targetHira).includes(u);
     }
 
     function maskSentence(sentence, kanjiRaw, hiraRaw) {
@@ -277,10 +350,10 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     const saveSpeedBest = (v) => { speedBest = v; try { localStorage.setItem(SPEED_BEST_KEY, String(v)); } catch (e) {} };
 
     let state = {
-      mode: 'flashcard', quizTab: 'mcq', lsTab: 'sentence-mcq', lsTarget: 'vi', sentenceTab: 'build',
+      mode: 'home', lastStudyMode: 'flashcard', quizTab: 'mcq', lsTab: 'sentence-mcq', lsTarget: 'vi', sentenceTab: 'build',
       chapter: 'all', lesson: 'all', multiLesson: false, lessons: [], status: 'all', query: '', errOpen: false, notice: '', noticeTimer: null,
       fcIdx: 0, fcFlip: false, fcHint: false,
-      quizDir: 'jp-vi', quizSize: 20, quizQs: [], quizIdx: 0, quizPicked: null, quizScore: 0, quizStreak: 0, quizWrong: [],
+      quizDir: 'jp-vi', quizReadingStyle: 'mcq', quizTyped: '', quizTypedState: 'idle', quizHintLevel: 0, quizSize: 20, quizQs: [], quizIdx: 0, quizPicked: null, quizScore: 0, quizStreak: 0, quizWrong: [],
       mockPhase: 'setup', mockSize: 20, mockTimer: true, mockQs: [], mockAns: {}, mockIdx: 0, mockTotalSec: 0, mockLeft: 0, mockTimerId: null,
       srPhase: 'ready', srTime: 60, srScore: 0, srAnswered: 0, srStreak: 0, srBestStreak: 0, srCard: null, srHira: false, srTimerId: null,
       lsMcqQs: [], lsMcqIdx: 0, lsMcqPicked: null, lsMcqScore: 0,
@@ -365,7 +438,13 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     }
 
     function renderChrome() {
-      document.getElementById('headerStat').textContent = masteredSet.size + '/' + VOCAB.length + ' đã thuộc';
+      const brandBtnEl = document.getElementById('brandBtn');
+      if (brandBtnEl) brandBtnEl.innerHTML = '<span class="kaze-brand-mark w-7 h-7 rounded-lg text-white font-jp font-bold text-sm flex items-center justify-center shrink-0">風</span><span class="'+(state.mode==='home'?'inline':'hidden sm:inline')+'">Kaze Academy N2</span>' + (state.mode === 'home' ? '' : '<span class="sm:hidden">Kaze N2</span><span class="text-xs text-teal-600 ml-0.5" aria-hidden="true">⌂</span>');
+      const hsEl = document.getElementById('headerStat');
+      if (hsEl) {
+        hsEl.className = (state.mode === 'home' ? 'hidden sm:inline' : 'inline') + ' text-[11px] sm:text-xs text-slate-500 tabular-nums whitespace-nowrap';
+        hsEl.textContent = state.mode === 'home' ? (masteredSet.size + '/' + VOCAB.length + ' đã thuộc') : (masteredSet.size + '/' + VOCAB.length);
+      }
       const { chapters, lessons } = getChaptersAndLessons();
       document.getElementById('chapterSelect').innerHTML = '<option value="all">Tất cả chương ('+VOCAB.length+' từ)</option>' + chapters.map((c) => '<option value="'+c.id+'"'+(state.chapter===c.id?' selected':'')+'>'+esc(c.id===13?c.title:'Chương '+c.id+': '+c.title)+' ('+c.count+')</option>').join('');
       const sl = state.chapter === 'all' ? lessons : lessons.filter((l) => l.chapter === state.chapter);
@@ -395,11 +474,11 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       const dueCnt = VOCAB.filter((w) => isDue(w.id)).length;
       const errCnt = Object.keys(errorBook.entries).length;
       const pct = Math.min(100, Math.round(((daily.reviewed||0)/(daily.goal||20))*100));
-      document.getElementById('dailyBar').innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-3 flex-1 min-w-0"><span class="font-semibold text-amber-600 whitespace-nowrap">🔥 '+(daily.streak||0)+' ngày</span><div class="flex-1 max-w-[160px] h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full '+(pct>=100?'bg-emerald-500':'bg-teal-500')+'" style="width:'+pct+'%"></div></div><span class="text-slate-600 tabular-nums whitespace-nowrap">'+(daily.reviewed||0)+'/'+(daily.goal||20)+'</span></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="openErrModal()" class="px-2.5 h-7 rounded-lg text-[11px] font-semibold whitespace-nowrap '+(errCnt>0?'bg-rose-50 text-rose-700 border border-rose-200':'bg-slate-50 text-slate-500 border border-slate-200')+'">Sổ lỗi: '+errCnt+'</button>'+(dueCnt>0?'<button onclick="setStatus(\\'due\\');setMode(\\'flashcard\\')" class="px-2.5 h-7 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-semibold whitespace-nowrap">Cần ôn: '+dueCnt+'</button>':'')+'</div></div>';
+      document.getElementById('dailyBar').innerHTML = state.mode === 'home' ? '' : '<div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-3 flex-1 min-w-0"><span class="font-semibold text-amber-600 whitespace-nowrap">🔥 '+(daily.streak||0)+' ngày</span><div class="flex-1 max-w-[160px] h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full '+(pct>=100?'bg-emerald-500':'bg-teal-500')+'" style="width:'+pct+'%"></div></div><span class="text-slate-600 tabular-nums whitespace-nowrap">'+(daily.reviewed||0)+'/'+(daily.goal||20)+'</span></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="openErrModal()" class="px-2.5 h-7 rounded-lg text-[11px] font-semibold whitespace-nowrap '+(errCnt>0?'bg-rose-50 text-rose-700 border border-rose-200':'bg-slate-50 text-slate-500 border border-slate-200')+'">Sổ lỗi: '+errCnt+'</button>'+(dueCnt>0?'<button onclick="setStatus(\\'due\\');setMode(\\'flashcard\\')" class="px-2.5 h-7 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-semibold whitespace-nowrap">Cần ôn: '+dueCnt+'</button>':'')+'</div></div>';
       const nb = document.getElementById('noticeBar');
       if (nb) nb.innerHTML = state.notice ? '<div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3.5 py-2 text-xs font-medium">'+esc(state.notice)+'</div>' : '';
       renderErrModal();
-      document.getElementById('bottomNav').innerHTML = [['flashcard','Flashcard'],['quiz','Quiz'],['match','Nối từ'],['sentence','Ghép câu'],['memory','Lật hình'],['list','Danh sách']].map(([id,l]) => '<button onclick="setMode(\\''+id+'\\')" class="flex flex-col items-center justify-center text-[11px] font-medium '+(state.mode===id?'text-teal-700 border-t-2 border-teal-600 font-semibold':'text-slate-500')+'">'+l+'</button>').join('');
+      document.getElementById('bottomNav').innerHTML = [['flashcard','Flashcard'],['quiz','Quiz'],['match','Nối từ'],['sentence','Ghép câu'],['memory','Lật hình'],['list','Danh sách']].map(([id,l]) => '<button onclick="setMode(\\''+id+'\\')" class="flex flex-col items-center justify-center text-[10.5px] sm:text-[11px] font-medium '+(state.mode===id?'text-teal-700 font-semibold':'text-slate-500')+'"><span class="px-2.5 py-1 rounded-xl '+(state.mode===id?'bg-teal-50':'')+'">'+l+'</span></button>').join('');
     }
 
     function pickDistractors(target, dist, byMeaning) {
@@ -413,10 +492,15 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     }
 
     function initQuiz(src, isWrong) {
-      const pool = src || filtered(), sh = shuffle(pool), limit = isWrong ? 0 : state.quizSize;
-      const ord = limit > 0 && sh.length > limit ? sh.slice(0, limit) : sh, dist = pool.length >= 4 ? pool : VOCAB;
-      state.quizQs = ord.map((t) => ({ t, opts: pickDistractors(t, dist, true) }));
-      state.quizIdx = 0; state.quizPicked = null; state.quizScore = 0; state.quizStreak = 0; state.quizWrong = [];
+      const isK = state.quizDir === 'kanji-hira' || state.quizDir === 'hira-kanji';
+      const rawPool = src || filtered();
+      const pool = isK ? rawPool.filter(isKanjiWord) : rawPool;
+      const sh = shuffle(pool), limit = isWrong ? 0 : state.quizSize;
+      const ord = limit > 0 && sh.length > limit ? sh.slice(0, limit) : sh;
+      const distBase = isK ? VOCAB.filter(isKanjiWord) : VOCAB;
+      const dist = pool.length >= 4 ? pool : distBase;
+      state.quizQs = ord.map((t) => ({ t, opts: pickDistractors(t, dist, !isK) }));
+      state.quizIdx = 0; state.quizPicked = null; state.quizTyped = ''; state.quizTypedState = 'idle'; state.quizHintLevel = 0; state.quizScore = 0; state.quizStreak = 0; state.quizWrong = [];
       if (state.mode==='quiz' && state.quizTab==='mcq' && state.quizDir==='listen-vi' && state.quizQs[0]) setTimeout(() => speak(state.quizQs[0].t.kanji), 180);
     }
 
@@ -643,7 +727,22 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       state.listVisible = LIST_PAGE_SIZE; resetModeData(); render();
     };
     window.clearMixLessons = () => { state.lessons = []; state.listVisible = LIST_PAGE_SIZE; resetModeData(); render(); };
-    window.setMode = (m) => { state.readingAll = false; stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.mode = m; resetModeData(); render(); };
+    window.setMode = (m) => { state.readingAll = false; stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.mode = m; if (m !== 'home') state.lastStudyMode = m; resetModeData(); render(); window.scrollTo(0, 0); };
+    window.homeLaunch = (t) => {
+      stopAudio(); stopSrTimer(); stopMockTimer(); stopMic();
+      if (t === 'error-book') { window.openErrModal(); return; }
+      if (t === 'due-srs') { state.status = 'due'; state.mode = 'flashcard'; state.lastStudyMode = 'flashcard'; resetModeData(); render(); return; }
+      if (t === 'multi-lesson') { state.multiLesson = true; const fp = document.getElementById('filterPanel'); if (fp) fp.classList.remove('hidden'); render(); window.scrollTo(0, 0); return; }
+      if (t === 'continue') { window.setMode(state.lastStudyMode || 'flashcard'); return; }
+      if (t === 'shadowing') { state.mode = 'quiz'; state.lastStudyMode = 'quiz'; state.quizTab = 'ls'; state.lsTab = 'speaking'; initListenSpeak(); render(); return; }
+      if (t === 'listen-trap') { state.mode = 'quiz'; state.lastStudyMode = 'quiz'; state.quizTab = 'ls'; state.lsTab = 'sentence-mcq'; initListenSpeak(); render(); return; }
+      if (t === 'quiz-type-hira') { state.mode = 'quiz'; state.lastStudyMode = 'quiz'; state.quizTab = 'mcq'; state.quizDir = 'kanji-hira'; state.quizReadingStyle = 'type'; initQuiz(); render(); return; }
+      if (t === 'mock-exam') { state.mode = 'quiz'; state.lastStudyMode = 'quiz'; state.quizTab = 'mock'; state.mockPhase = 'setup'; render(); return; }
+      if (t === 'speedrun') { state.mode = 'quiz'; state.lastStudyMode = 'quiz'; state.quizTab = 'speed'; state.srPhase = 'ready'; render(); return; }
+      if (t === 'cloze') { state.mode = 'sentence'; state.lastStudyMode = 'sentence'; state.sentenceTab = 'cloze'; initCloze(); render(); return; }
+      if (t === 'sentence') { state.mode = 'sentence'; state.lastStudyMode = 'sentence'; state.sentenceTab = 'build'; initSentence(); render(); return; }
+      window.setMode(t);
+    };
     window.setQuizTab = (t) => { stopAudio(); stopSrTimer(); stopMockTimer(); stopMic(); state.quizTab = t; if (t==='mcq') initQuiz(); else if (t==='mock') state.mockPhase='setup'; else if (t==='ls') initListenSpeak(); else state.srPhase='ready'; render(); };
     window.setLsTab = (t) => { stopAudio(); stopMic(); state.lsTab = t; state.spkTranscript=''; state.spkMsg=''; render(); };
     window.lsSetTarget = (tg) => { stopAudio(); state.lsTarget = tg; initListenSpeak(); render(); };
@@ -676,15 +775,39 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       secs.forEach((sec, si) => {
         const cnt = base + (si<rem?1:0);
         if (sec==='kanji-hira'||sec==='hira-kanji') {
-          const cand = shuffle(pool.filter((w)=>w.kanji!==w.hira&&KANJI_RE.test(w.kanji)));
-          const src = cand.length>=cnt?cand:shuffle(fb.filter((w)=>w.kanji!==w.hira&&KANJI_RE.test(w.kanji)));
-          src.slice(0,cnt).forEach((w,i)=>{ const dist=pickDistractors(w,pool.length>=6?pool:fb,false); qs.push({id:sec+i+w.id,sec,t:w,prompt:sec==='kanji-hira'?w.kanji:w.hira,opts:dist.map((o)=>({id:o.id,lbl:sec==='kanji-hira'?o.hira:o.kanji})),ok:w.id}); });
+          const kp = pool.filter(isKanjiWord), fbk = fb.filter(isKanjiWord);
+          const cand = shuffle(kp);
+          const src = cand.length>=cnt?cand:shuffle(fbk);
+          src.slice(0,cnt).forEach((w,i)=>{ const dist=pickDistractors(w,kp.length>=4?kp:fbk,false); qs.push({id:sec+i+w.id,sec,t:w,prompt:sec==='kanji-hira'?w.kanji:w.hira,opts:dist.map((o)=>({id:o.id,lbl:sec==='kanji-hira'?o.hira:o.kanji})),ok:w.id}); });
         } else if (sec==='cloze') {
           let cp = shuffle(allSentences(pool).filter((s)=>s.masked)); if (cp.length<cnt) cp = shuffle(allSentences(fb).filter((s)=>s.masked));
           cp.slice(0,cnt).forEach((s,i)=>{ const dist=pickDistractors(s.t,pool.length>=6?pool:fb,false); qs.push({id:'cl'+i+s.uid,sec,t:s.t,before:s.masked.before,after:s.masked.after,blank:s.masked.blankText,jp:s.jp,vi:s.vi,opts:dist.map((o)=>({id:o.id,lbl:o.kanji})),ok:s.t.id}); });
         } else {
-          let sp = shuffle(buildSentenceExercises(pool,true).filter((e)=>e.tokens.length>=4)); if (sp.length<cnt) sp = shuffle(buildSentenceExercises(fb,true).filter((e)=>e.tokens.length>=4));
-          sp.slice(0,cnt).forEach((e,i)=>{ const tx=e.tokens.map((x)=>x.text), ch=[]; let cur=0; for(let k=0;k<4;k++){ const sz=Math.ceil((tx.length-cur)/(4-k)); ch.push(tx.slice(cur,cur+sz).join('')); cur+=sz; } const stIdx=Math.floor(Math.random()*4); qs.push({id:'st'+i+e.id,sec,t:{id:e.wordId||e.id,kanji:e.kanji},jp:e.jp,vi:e.vi,stIdx,opts:shuffle(ch.map((txt,ci)=>({id:'c'+ci,lbl:txt}))),ok:'c'+stIdx}); });
+          const mkStar = (toks) => {
+            const tx = toks.map((x) => (x && x.text ? x.text.trim() : '')).filter(Boolean), n = tx.length;
+            if (n < 5) return null;
+            const pts = new Set(['は','が','を','に','で','へ','と','も','の','や','か','ね','よ','から','まで','より']);
+            let best = null;
+            for (let s = 0; s <= n - 5; s++) {
+              const pre = tx.slice(0, s).join(''), ch = tx.slice(s, s + 4), suf = tx.slice(s + 4).join('');
+              if (new Set(ch).size < 4 || ch.some((c) => /[。？！?!]$/.test(c))) continue;
+              if (suf.replace(/[。、？！?!\\s]/g, '').length < 1) continue;
+              let sc = (pre.length >= 2 && suf.length >= 2) ? 100 : (suf.length >= 3 ? 60 : (pre.length >= 2 ? 40 : 0));
+              const ml = Math.max(...ch.map((c) => c.length));
+              sc += ml <= 6 ? 30 : (ml <= 9 ? 15 : -(ml - 9) * 5);
+              ch.forEach((c) => { if (/[、,]$/.test(c)) sc -= 12; if (/^[ぁ-ん]$/.test(c) && !pts.has(c)) sc -= 12; });
+              sc -= Math.abs(s - (n - 4) / 2) * 3;
+              if (!best || sc > best.sc) best = { s, sc };
+            }
+            if (!best) return null;
+            return { pre: tx.slice(0, best.s).join(''), ch: tx.slice(best.s, best.s + 4), suf: tx.slice(best.s + 4).join(''), stIdx: Math.floor(Math.random() * 4) };
+          };
+          const buildSp = (src) => {
+            const raw = buildSentenceExercises(src, true).map((e) => ({ e, st: mkStar(e.tokens) })).filter((x) => x.st);
+            return [...shuffle(raw.filter((x) => x.st.pre && x.st.suf)), ...shuffle(raw.filter((x) => !x.st.pre || !x.st.suf))];
+          };
+          let sp = buildSp(pool); if (sp.length < cnt) sp = buildSp(fb);
+          sp.slice(0,cnt).forEach(({e,st},i)=>{ qs.push({id:'st'+i+e.id,sec,t:{id:e.wordId||e.id,kanji:e.kanji},jp:e.jp,vi:e.vi,pre:st.pre,suf:st.suf,stIdx:st.stIdx,opts:shuffle(st.ch.map((txt,ci)=>({id:'c'+ci,lbl:txt}))),ok:'c'+st.stIdx}); });
         }
       });
       if (!qs.length) return;
@@ -716,9 +839,27 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     window.fcFlipToggle = () => { state.fcFlip=!state.fcFlip; render(); };
 
     window.quizSetDir = (d) => { state.quizDir=d; initQuiz(); render(); };
+    window.quizSetReadingStyle = (st) => { state.quizReadingStyle=st; state.quizPicked=null; state.quizTyped=''; state.quizTypedState='idle'; state.quizHintLevel=0; render(); };
     window.quizSetSize = (sz) => { state.quizSize=sz; initQuiz(); render(); };
+    window.quizShowHint = () => { state.quizHintLevel = Math.min(2, (state.quizHintLevel||0)+1); render(); };
+    window.quizCheckTyped = () => {
+      const el = document.getElementById('quizTypeIn'); const val = el ? el.value : '';
+      if (!val.trim() || state.quizTypedState !== 'idle') return;
+      const q = state.quizQs[state.quizIdx]; if (!q) return;
+      const ok = checkReading(val, q.t.hira);
+      state.quizTyped = val; state.quizTypedState = ok ? 'correct' : 'wrong';
+      if (ok) { state.quizScore++; state.quizStreak++; } else { state.quizStreak = 0; if (!state.quizWrong.some((x)=>x.id===q.t.id)) state.quizWrong.push(q.t); }
+      logResult(q.t.id, ok, 'Quiz tự gõ'); speak(q.t.kanji); render();
+    };
+    window.quizGiveUp = () => {
+      if (state.quizTypedState !== 'idle') return;
+      const q = state.quizQs[state.quizIdx]; if (!q) return;
+      state.quizTypedState = 'wrong'; state.quizStreak = 0;
+      if (!state.quizWrong.some((x)=>x.id===q.t.id)) state.quizWrong.push(q.t);
+      logResult(q.t.id, false, 'Quiz tự gõ'); speak(q.t.kanji); render();
+    };
     window.quizAnswer = (id) => { if (state.quizPicked) return; const q=state.quizQs[state.quizIdx], ok=(id===q.t.id); state.quizPicked=id; if (ok) { state.quizScore++; state.quizStreak++; } else { state.quizStreak=0; if (!state.quizWrong.some((x)=>x.id===q.t.id)) state.quizWrong.push(q.t); } logResult(q.t.id, ok, state.quizDir==='listen-vi'?'Nghe từ':'Quiz'); if (state.quizDir!=='listen-vi') speak(q.t.kanji); render(); };
-    window.quizNext = () => { state.quizIdx++; state.quizPicked=null; render(); if (state.quizDir==='listen-vi' && state.quizQs[state.quizIdx]) setTimeout(()=>speak(state.quizQs[state.quizIdx].t.kanji), 160); };
+    window.quizNext = () => { state.quizIdx++; state.quizPicked=null; state.quizTyped=''; state.quizTypedState='idle'; state.quizHintLevel=0; render(); if (state.quizDir==='listen-vi' && state.quizQs[state.quizIdx]) setTimeout(()=>speak(state.quizQs[state.quizIdx].t.kanji), 160); else if (state.quizDir==='kanji-hira' && state.quizReadingStyle==='type') setTimeout(()=>{ const el=document.getElementById('quizTypeIn'); if (el) el.focus(); }, 60); };
     window.quizRetryWrong = () => { initQuiz(state.quizWrong, true); render(); };
     window.quizRestart = () => { initQuiz(); render(); };
 
@@ -803,15 +944,81 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
       const list = filtered();
       if (!list.length) { app.innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">Không có từ vựng phù hợp bộ lọc.</div>'; return; }
 
+      if (state.mode === 'home') {
+        const dueCnt = VOCAB.filter((w) => isDue(w.id)).length;
+        const errCnt = Object.keys(errorBook.entries).length;
+        const pct = Math.min(100, Math.round(((daily.reviewed||0)/(daily.goal||20))*100));
+        const masteredPct = VOCAB.length > 0 ? Math.round((masteredSet.size / VOCAB.length) * 100) : 0;
+        const r = 19, circ = 2 * Math.PI * r, off = circ * (1 - pct / 100);
+        const modeLbls = { flashcard:'Flashcard', quiz:'Quiz & Nghe nói', match:'Nối từ', sentence:'Ghép câu', memory:'Lật hình', list:'Danh sách' };
+        const micSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+        const hpSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>';
+        const flagship = [
+          ['shadowing','Shadowing & Thu âm','Nghe mẫu, đọc đuổi và tự đối chiếu giọng nói.','kaze-spotlight-teal','bg-teal-600 text-white',micSvg],
+          ['listen-trap','Nghe câu bẫy sát nghĩa','Đổi nhẹ số liệu, thời gian, phủ định để luyện nghe thật.','kaze-spotlight-sky','bg-sky-600 text-white',hpSvg],
+        ];
+        const features = [
+          ['quiz-type-hira','Tự gõ Hira','Gõ tay Kanji → Hiragana.'],
+          ['flashcard','Flashcard SRS','Tự hẹn lịch ôn từng từ.'],
+          ['mock-exam','Đề thi thử N2','問題1, 2, 4, 8 ★ bấm giờ.'],
+          ['cloze','Ghép câu ★','Xếp câu sao & điền trống.'],
+          ['error-book','Sổ lỗi 3/3','Đúng 3 lần cách ≥ 4 giờ.'],
+          ['multi-lesson','Trộn nhiều bài','Gom bài xuyên chương.'],
+        ];
+        const games = [
+          ['match','Nối từ','Cặp Nhật – Việt'],
+          ['memory','Lật hình','6–8 cặp thẻ'],
+          ['speedrun','Phản xạ 60s','Đúng / Sai nhanh'],
+          ['list','Danh sách','Đọc tự động'],
+        ];
+        app.innerHTML = '<div class="max-w-4xl mx-auto space-y-3 sm:space-y-4">' +
+          '<section class="kaze-hero rounded-2xl p-3.5 sm:p-5 text-white space-y-2.5 sm:space-y-3">' +
+            '<div class="flex items-start justify-between gap-2.5">' +
+              '<div class="min-w-0 space-y-1">' +
+                '<p class="text-[11px] font-medium tracking-wide text-teal-100">Kaze Academy · JLPT N2</p>' +
+                '<h1 class="font-display text-[20px] sm:text-[26px] font-bold tracking-tight leading-tight text-white">Học '+VOCAB.length.toLocaleString('vi-VN')+' từ N2 nhớ sâu, phản xạ thật</h1>' +
+                '<p class="text-[11.5px] sm:text-xs text-teal-100 tabular-nums">Thuộc '+masteredSet.size+'/'+VOCAB.length+' ('+masteredPct+'%) · <strong class="text-amber-200 whitespace-nowrap">🔥 '+(daily.streak||0)+' ngày</strong></p>' +
+              '</div>' +
+              '<div class="relative w-12 h-12 shrink-0 rounded-full" style="background:rgba(255,255,255,0.14)">' +
+                '<svg viewBox="0 0 46 46" class="w-full h-full -rotate-90">' +
+                  '<circle cx="23" cy="23" r="'+r+'" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="4" />' +
+                  '<circle cx="23" cy="23" r="'+r+'" fill="none" stroke="'+(pct>=100?'#A7F3D0':'#FFFFFF')+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+circ+'" stroke-dashoffset="'+off+'" />' +
+                '</svg>' +
+                '<span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white tabular-nums">'+(daily.reviewed||0)+'/'+(daily.goal||20)+'</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 sm:gap-2">' +
+              '<button onclick="homeLaunch(\\'continue\\')" class="kaze-hero-cta flex-1 sm:flex-none min-h-[40px] px-3.5 sm:px-4 rounded-xl text-[12.5px] sm:text-sm font-semibold whitespace-nowrap"><span class="sm:hidden">'+((daily.reviewed||0)>0?'Học tiếp':'Bắt đầu học')+'</span><span class="hidden sm:inline">'+((daily.reviewed||0)>0?'Tiếp: '+esc(modeLbls[state.lastStudyMode]||'Flashcard'):'Bắt đầu học')+'</span> →</button>' +
+              (dueCnt>0?'<button onclick="homeLaunch(\\'due-srs\\')" class="kaze-hero-glass min-h-[40px] px-2.5 sm:px-3 rounded-xl text-white text-xs font-semibold tabular-nums whitespace-nowrap"><span class="sm:hidden">Ôn '+dueCnt+'</span><span class="hidden sm:inline">Cần ôn: '+dueCnt+'</span></button>':'') +
+              '<button onclick="homeLaunch(\\'error-book\\')" class="kaze-hero-glass min-h-[40px] px-2.5 sm:px-3 rounded-xl text-white text-xs font-semibold tabular-nums whitespace-nowrap"><span class="sm:hidden">Lỗi '+errCnt+'</span><span class="hidden sm:inline">Sổ lỗi: '+errCnt+'</span></button>' +
+            '</div>' +
+          '</section>' +
+          '<section class="space-y-2"><div class="flex items-baseline justify-between px-0.5"><h2 class="font-display text-[15px] sm:text-base font-bold text-slate-900">Tính năng nổi bật</h2><span class="text-[11px] text-slate-500">Chạm để mở ngay</span></div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">' +
+              flagship.map(([id,t,d,cls,icls,svg]) => '<button onclick="homeLaunch(\\''+id+'\\')" class="kaze-tile rounded-2xl px-3 py-2.5 sm:p-3.5 text-left flex items-center gap-3 '+cls+'"><span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 '+icls+'">'+svg+'</span><div class="min-w-0 flex-1"><p class="text-[13.5px] sm:text-[14px] font-semibold text-slate-900 leading-tight">'+t+'</p><p class="text-[11.5px] text-slate-600 leading-snug mt-0.5">'+d+'</p></div><span class="text-teal-700 text-sm shrink-0">↗</span></button>').join('') +
+            '</div>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">' +
+              features.map(([id,t,d]) => '<button onclick="homeLaunch(\\''+id+'\\')" class="kaze-tile rounded-2xl p-2.5 sm:p-3 text-left bg-white border border-slate-200 hover:border-teal-300 space-y-0.5"><p class="text-[12.5px] sm:text-[13px] font-semibold text-slate-900 leading-tight">'+t+'</p><p class="text-[10.5px] sm:text-[11px] text-slate-500 leading-snug">'+d+'</p></button>').join('') +
+            '</div>' +
+          '</section>' +
+          '<section class="space-y-1.5 sm:space-y-2"><h2 class="font-display text-[15px] sm:text-base font-bold text-slate-900 px-0.5">Luyện nhanh</h2>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">' +
+              games.map(([id,t,d]) => '<button onclick="homeLaunch(\\''+id+'\\')" class="kaze-tile bg-white border border-slate-200 hover:border-teal-300 rounded-2xl px-2.5 py-2 sm:px-3 sm:py-2.5 text-left"><p class="text-xs sm:text-[13px] font-semibold text-slate-900 leading-tight">'+t+'</p><p class="text-[10.5px] text-slate-500 truncate">'+d+'</p></button>').join('') +
+            '</div>' +
+          '</section>' +
+        '</div>';
+        return;
+      }
+
       if (state.mode === 'flashcard') {
         const w = list[state.fcIdx % list.length], isH = hardSet.has(w.id), isM = masteredSet.has(w.id);
-        app.innerHTML = '<div class="max-w-xl mx-auto space-y-4"><div class="flex justify-between text-xs text-slate-500 tabular-nums"><span>Thẻ '+((state.fcIdx%list.length)+1)+'/'+list.length+' · '+esc(lessonShort(w))+'</span><button onclick="state.fcHint=!state.fcHint;render();" class="px-2.5 h-8 rounded-lg bg-white border border-slate-200">'+(state.fcHint?'Ẩn Hira':'Hiện Hira')+'</button></div>' +
-          '<div class="perspective" onclick="fcFlipToggle()"><div class="relative min-h-[340px] preserve-3d transition-transform duration-500 cursor-pointer '+(state.fcFlip?'rotate-y-180':'')+'"><div class="absolute inset-0 backface-hidden bg-white border border-slate-200 rounded-3xl p-6 flex flex-col justify-between text-center"><div><span class="text-xs text-slate-400">'+esc(w.pos)+'</span></div><div>'+(state.fcHint?'<p class="font-jp text-lg text-teal-600 mb-2">'+esc(w.hira)+'</p>':'')+'<h2 class="font-jp text-5xl font-semibold text-slate-900">'+esc(w.kanji)+'</h2><button onclick="event.stopPropagation();speakWordById(\\''+w.id+'\\')" class="mt-5 px-4 h-10 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium">Phát âm</button></div><p class="text-xs text-slate-400">Chạm để lật thẻ</p></div>' +
-          '<div class="absolute inset-0 backface-hidden rotate-y-180 bg-white border border-teal-200 rounded-3xl p-6 flex flex-col justify-between overflow-y-auto"><div class="space-y-2.5"><div class="border-b border-slate-100 pb-2"><span class="font-jp text-2xl font-semibold">'+esc(w.kanji)+'</span> <span class="font-jp text-slate-500">'+esc(w.hira)+'</span></div><p class="text-xl font-semibold text-slate-900">'+esc(w.meaning)+'</p>'+(w.exampleJp?'<div class="bg-teal-50/60 rounded-xl p-3"><p class="font-jp text-sm font-medium">'+esc(w.exampleJp)+'</p><p class="text-xs text-slate-600 mt-1">'+esc(w.exampleVi)+'</p></div>':'')+'</div><div class="flex gap-2 pt-3" onclick="event.stopPropagation()"><button onclick="toggleHard(\\''+w.id+'\\')" class="flex-1 h-10 rounded-xl text-xs font-medium '+(isH?'bg-amber-500 text-white':'bg-amber-50 text-amber-700')+'">'+(isH?'★ Từ khó':'Đánh dấu ★')+'</button><button onclick="toggleMaster(\\''+w.id+'\\')" class="flex-1 h-10 rounded-xl text-xs font-medium '+(isM?'bg-emerald-600 text-white':'bg-emerald-50 text-emerald-700')+'">'+(isM?'✓ Đã thuộc':'Đánh dấu ✓')+'</button></div></div></div></div>' +
-          (state.fcFlip?'<div class="grid grid-cols-4 gap-2"><button onclick="rateWord(\\''+w.id+'\\',\\'again\\')" class="h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">Quên</button><button onclick="rateWord(\\''+w.id+'\\',\\'hard\\')" class="h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Khó</button><button onclick="rateWord(\\''+w.id+'\\',\\'good\\')" class="h-11 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold">Nhớ</button><button onclick="rateWord(\\''+w.id+'\\',\\'easy\\')" class="h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">Dễ</button></div>':'') +
-          '<div class="grid grid-cols-3 gap-2"><button onclick="fcPrev()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Trước</button><button onclick="fcFlipToggle()" class="h-12 rounded-xl bg-teal-600 text-white text-sm font-medium">Lật thẻ</button><button onclick="fcNext()" class="h-12 rounded-xl bg-white border border-slate-200 text-sm font-medium">Sau</button></div></div>';
+        app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between text-xs text-slate-500 tabular-nums"><span>Thẻ '+((state.fcIdx%list.length)+1)+'/'+list.length+' · '+esc(lessonShort(w))+'</span><button onclick="state.fcHint=!state.fcHint;render();" class="px-2.5 h-8 rounded-lg bg-white border border-slate-200">'+(state.fcHint?'Ẩn Hira':'Hiện Hira')+'</button></div>' +
+          '<div class="perspective" onclick="fcFlipToggle()"><div class="relative min-h-[250px] sm:min-h-[300px] preserve-3d transition-transform duration-500 cursor-pointer '+(state.fcFlip?'rotate-y-180':'')+'"><div class="absolute inset-0 backface-hidden bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 flex flex-col justify-between text-center"><div><span class="text-xs text-slate-400">'+esc(w.pos)+'</span></div><div>'+(state.fcHint?'<p class="font-jp text-lg text-teal-600 mb-1.5">'+esc(w.hira)+'</p>':'')+'<h2 class="font-jp text-4xl sm:text-5xl font-semibold text-slate-900">'+esc(w.kanji)+'</h2><button onclick="event.stopPropagation();speakWordById(\\''+w.id+'\\')" class="mt-3.5 px-4 h-9 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button></div><p class="text-[11px] text-slate-400">Chạm để lật thẻ</p></div>' +
+          '<div class="absolute inset-0 backface-hidden rotate-y-180 bg-white border border-teal-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between overflow-y-auto"><div class="space-y-2"><div class="border-b border-slate-100 pb-1.5"><span class="font-jp text-xl font-semibold">'+esc(w.kanji)+'</span> <span class="font-jp text-sm text-slate-500">'+esc(w.hira)+'</span></div><p class="text-lg font-semibold text-slate-900">'+esc(w.meaning)+'</p>'+(w.exampleJp?'<div class="bg-teal-50/60 rounded-xl p-2.5"><p class="font-jp text-sm font-medium">'+esc(w.exampleJp)+'</p><p class="text-xs text-slate-600 mt-0.5">'+esc(w.exampleVi)+'</p></div>':'')+'</div><div class="flex gap-2 pt-2" onclick="event.stopPropagation()"><button onclick="toggleHard(\\''+w.id+'\\')" class="flex-1 h-9 rounded-xl text-xs font-medium '+(isH?'bg-amber-500 text-white':'bg-amber-50 text-amber-700')+'">'+(isH?'★ Từ khó':'Đánh dấu ★')+'</button><button onclick="toggleMaster(\\''+w.id+'\\')" class="flex-1 h-9 rounded-xl text-xs font-medium '+(isM?'bg-emerald-600 text-white':'bg-emerald-50 text-emerald-700')+'">'+(isM?'✓ Đã thuộc':'Đánh dấu ✓')+'</button></div></div></div></div>' +
+          (state.fcFlip?'<div class="grid grid-cols-4 gap-1.5"><button onclick="rateWord(\\''+w.id+'\\',\\'again\\')" class="h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">Quên</button><button onclick="rateWord(\\''+w.id+'\\',\\'hard\\')" class="h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Khó</button><button onclick="rateWord(\\''+w.id+'\\',\\'good\\')" class="h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold">Nhớ</button><button onclick="rateWord(\\''+w.id+'\\',\\'easy\\')" class="h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">Dễ</button></div>':'') +
+          '<div class="grid grid-cols-3 gap-2"><button onclick="fcPrev()" class="h-10 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium">Trước</button><button onclick="fcFlipToggle()" class="h-10 rounded-xl bg-teal-600 text-white text-xs sm:text-sm font-medium">Lật thẻ</button><button onclick="fcNext()" class="h-10 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium">Sau</button></div></div>';
       } else if (state.mode === 'quiz') {
-        const subTabs = '<div class="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl mt-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mcq'?'bg-white text-slate-900':'text-slate-600')+'">Trắc nghiệm</button><button onclick="setQuizTab(\\'mock\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='mock'?'bg-white text-teal-700':'text-slate-600')+'">Đề JLPT</button><button onclick="setQuizTab(\\'ls\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='ls'?'bg-white text-slate-900':'text-slate-600')+'">Nghe & Nói</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 rounded-lg text-[11px] font-semibold '+(state.quizTab==='speed'?'bg-white text-slate-900':'text-slate-600')+'">Phản xạ</button></div>';
+        const subTabs = '<div class="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl mt-4"><button onclick="setQuizTab(\\'mcq\\')" class="h-9 min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold whitespace-nowrap '+(state.quizTab==='mcq'?'bg-white text-slate-900':'text-slate-600')+'">Trắc nghiệm</button><button onclick="setQuizTab(\\'mock\\')" class="h-9 min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold whitespace-nowrap '+(state.quizTab==='mock'?'bg-white text-teal-700':'text-slate-600')+'">Đề JLPT</button><button onclick="setQuizTab(\\'ls\\')" class="h-9 min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold whitespace-nowrap '+(state.quizTab==='ls'?'bg-white text-slate-900':'text-slate-600')+'">Nghe & Nói</button><button onclick="setQuizTab(\\'speed\\')" class="h-9 min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold whitespace-nowrap '+(state.quizTab==='speed'?'bg-white text-slate-900':'text-slate-600')+'">Phản xạ</button></div>';
         if (state.quizTab === 'mock') {
           if (state.mockPhase === 'setup') {
             app.innerHTML = '<div class="max-w-xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 text-center space-y-4"><h2 class="text-xl font-bold">Luyện đề mô phỏng JLPT N2</h2><p class="text-sm text-slate-500">Trộn Kanji→Hira, Hira→Kanji, Điền chỗ trống (ẩn nghĩa Việt), và Sắp xếp câu ★ N2.</p><div class="flex justify-center gap-2">'+[12,20,32].map((sz)=>'<button onclick="state.mockSize='+sz+';render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockSize===sz?'bg-teal-600 text-white':'bg-slate-100 text-slate-700')+'">'+sz+' câu</button>').join('')+'</div><div class="flex justify-center gap-2"><button onclick="state.mockTimer=true;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Bật đồng hồ</button><button onclick="state.mockTimer=false;render();" class="px-4 h-9 rounded-lg text-xs font-semibold '+(!state.mockTimer?'bg-slate-900 text-white':'bg-slate-100 text-slate-700')+'">Tắt (Tự do)</button></div><button onclick="mockStart()" class="w-full h-12 rounded-2xl bg-teal-600 text-white font-semibold text-sm">Bắt đầu làm đề</button></div>' + subTabs;
@@ -822,7 +1029,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
             const q = state.mockQs[state.mockIdx]; if (!q) return;
             const pk = state.mockAns[q.id];
             const ansCnt = state.mockQs.filter((x)=>!!state.mockAns[x.id]).length;
-            const body = (q.sec==='kanji-hira'||q.sec==='hira-kanji') ? '<p class="font-jp text-4xl font-semibold text-center py-3">'+esc(q.prompt)+'</p>' : (q.sec==='cloze' ? '<p class="font-jp text-xl py-2">'+esc(q.before)+'<span class="inline-block min-w-[60px] border-b-2 border-teal-500 text-center text-teal-600 mx-1">'+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'（　）')+'</span>'+esc(q.after)+'</p>' : '<div class="flex flex-wrap justify-center gap-2 py-2">'+[0,1,2,3].map((sl)=>'<span class="px-3 h-10 rounded-xl border-2 border-dashed flex items-center text-sm font-jp '+(sl===q.stIdx?'border-amber-400 bg-amber-50 text-amber-800':'border-slate-300 text-slate-400')+'">'+(sl===q.stIdx?('★ '+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'')):(sl+1))+'</span>').join('')+'</div>');
+            const body = (q.sec==='kanji-hira'||q.sec==='hira-kanji') ? '<p class="font-jp text-4xl font-semibold text-center py-3">'+esc(q.prompt)+'</p>' : (q.sec==='cloze' ? '<p class="font-jp text-xl py-2">'+esc(q.before)+'<span class="inline-block min-w-[60px] border-b-2 border-teal-500 text-center text-teal-600 mx-1">'+(pk?esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'（　）')+'</span>'+esc(q.after)+'</p>' : '<div class="font-jp text-lg sm:text-xl leading-loose flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 py-2">'+(q.pre?'<span class="font-medium">'+esc(q.pre)+'</span>':'')+[0,1,2,3].map((sl)=>'<span class="inline-flex items-center justify-center min-w-[54px] px-2 h-9 border-b-2 text-sm sm:text-base font-semibold '+(sl===q.stIdx?'border-amber-500 bg-amber-50 text-amber-800 rounded-t-lg':'border-slate-400 text-slate-300')+'">'+(sl===q.stIdx?(pk?'★ '+esc(q.opts.find((o)=>o.id===pk)?.lbl||''):'★'):'　')+'</span>').join('')+(q.suf?'<span class="font-medium">'+esc(q.suf)+'</span>':'')+'</div>');
             app.innerHTML = '<div class="max-w-2xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 bg-white border border-slate-200 rounded-2xl px-3.5 py-2 text-xs"><div class="flex items-center gap-2"><span class="font-semibold tabular-nums">Câu '+(state.mockIdx+1)+'/'+state.mockQs.length+'</span>'+(state.mockTimer?'<span class="font-bold tabular-nums px-2 py-0.5 rounded bg-slate-100">'+fmtClock(state.mockLeft)+'</span>':'')+'</div><div class="flex items-center gap-1.5"><button onclick="if(state.mockIdx>0){state.mockIdx--;render();}" class="px-2.5 h-8 rounded-lg bg-slate-100 text-slate-700 font-medium '+(state.mockIdx===0?'opacity-40':'')+'">Trước</button><button onclick="if(state.mockIdx+1<state.mockQs.length){state.mockIdx++;render();}else mockSubmit();" class="px-3 h-8 rounded-lg bg-teal-600 text-white font-semibold">'+(state.mockIdx+1<state.mockQs.length?'Câu tiếp →':'Nộp bài')+'</button></div></div><div class="bg-white border border-slate-200 rounded-3xl p-5 space-y-3.5">'+body+'<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o,oi)=>'<button onclick="mockPick(\\''+q.id+'\\',\\''+o.id+'\\')" class="min-h-[48px] px-4 rounded-2xl border text-left font-jp '+(pk===o.id?'bg-teal-50 border-teal-500 font-semibold':'bg-white border-slate-200')+'">'+(oi+1)+'. '+esc(o.lbl)+'</button>').join('')+'</div></div><div class="flex justify-between items-center bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs"><span class="text-slate-500 tabular-nums">Đã làm: '+ansCnt+'/'+state.mockQs.length+'</span><button onclick="mockSubmit()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Nộp bài & Chấm điểm</button></div></div>' + subTabs;
           }
           return;
@@ -852,14 +1059,32 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
           else app.innerHTML = '<div class="max-w-lg mx-auto space-y-3"><div class="flex justify-between text-xs tabular-nums px-1"><span class="font-bold">'+state.srTime+'s</span><span>Điểm: '+state.srScore+' · Streak: '+state.srStreak+'</span></div><div class="bg-white border border-slate-200 rounded-3xl p-7 text-center"><p class="font-jp text-4xl font-semibold">'+esc(state.srCard.t.kanji)+'</p><div class="w-12 h-px bg-slate-200 mx-auto my-4"></div><p class="text-lg font-medium">'+esc(state.srCard.shown)+'</p></div><div class="grid grid-cols-2 gap-3"><button onclick="srAnswer(false)" class="h-14 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">✗ Sai</button><button onclick="srAnswer(true)" class="h-14 rounded-2xl bg-emerald-600 text-white font-semibold">✓ Đúng</button></div></div>' + subTabs;
           return;
         }
-        if (!state.quizQs.length) initQuiz();
         const dirs = [['jp-vi','Nhật→Việt'],['listen-vi','Nghe→Việt'],['vi-jp','Việt→Nhật'],['kanji-hira','Kanji→Hira'],['hira-kanji','Hira→Kanji']];
-        const dirBar = '<div class="flex gap-1 overflow-x-auto no-scrollbar p-1 bg-slate-200/60 rounded-xl mt-3">' + dirs.map(([d,l]) => '<button onclick="quizSetDir(\\''+d+'\\')" class="h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap flex-1 '+(state.quizDir===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('') + '</div>';
-        if (state.quizIdx >= state.quizQs.length) { app.innerHTML = '<div class="max-w-lg mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-4"><h2 class="text-xl font-bold">Hoàn thành: '+state.quizScore+'/'+state.quizQs.length+'</h2><button onclick="quizRestart()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Làm bài mới</button></div>'+dirBar+'</div>' + subTabs; return; }
-        const q = state.quizQs[state.quizIdx], isL = state.quizDir==='listen-vi';
+        const dirBar = '<div class="grid grid-cols-6 sm:grid-cols-5 gap-1 p-1 bg-slate-200/60 rounded-xl mt-3">' + dirs.map(([d,l],idx) => '<button onclick="quizSetDir(\\''+d+'\\')" class="min-h-[36px] min-w-0 px-1.5 sm:px-2 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap '+(idx<3?'col-span-2 sm:col-span-1':'col-span-3 sm:col-span-1')+' '+(state.quizDir===d?'bg-white text-teal-700':'text-slate-600')+'">'+l+'</button>').join('') + '</div>';
+        const isKanjiDir = state.quizDir==='kanji-hira'||state.quizDir==='hira-kanji';
+        if (!state.quizQs.length) {
+          const elig = isKanjiDir ? list.filter(isKanjiWord) : list;
+          if (!elig.length) { app.innerHTML = '<div class="max-w-xl mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-3"><p class="text-sm font-medium text-slate-700">Bộ lọc hiện tại không có từ nào chứa Kanji.</p><button onclick="quizSetDir(\\'jp-vi\\')" class="px-4 h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold">Chuyển sang Nhật → Việt</button></div>'+dirBar+'</div>' + subTabs; return; }
+          initQuiz();
+        }
+        const readStyleBar = state.quizDir==='kanji-hira' ? '<div class="max-w-xs mx-auto grid grid-cols-2 gap-1 p-0.5 bg-slate-200/60 rounded-lg mt-2.5 text-xs"><button onclick="quizSetReadingStyle(\\'mcq\\')" class="h-8 rounded-md font-medium '+(state.quizReadingStyle==='mcq'?'bg-white text-teal-700':'text-slate-600')+'">4 đáp án</button><button onclick="quizSetReadingStyle(\\'type\\')" class="h-8 rounded-md font-medium '+(state.quizReadingStyle==='type'?'bg-white text-teal-700':'text-slate-600')+'">Tự gõ</button></div>' : '';
+        if (state.quizIdx >= state.quizQs.length) { app.innerHTML = '<div class="max-w-lg mx-auto space-y-3"><div class="bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-4"><h2 class="text-xl font-bold">Hoàn thành: '+state.quizScore+'/'+state.quizQs.length+'</h2><div class="flex justify-center gap-2">'+(state.quizWrong.length?'<button onclick="quizRetryWrong()" class="px-4 h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">Làm lại '+state.quizWrong.length+' câu sai</button>':'')+'<button onclick="quizRestart()" class="px-5 h-11 rounded-xl bg-teal-600 text-white text-sm font-medium">Làm bài mới</button></div></div>'+dirBar+readStyleBar+'</div>' + subTabs; return; }
+        const q = state.quizQs[state.quizIdx], isL = state.quizDir==='listen-vi', isTypeHira = state.quizDir==='kanji-hira' && state.quizReadingStyle==='type';
+        const doneQ = isTypeHira ? state.quizTypedState !== 'idle' : !!state.quizPicked;
         const prompt = isL||state.quizDir==='jp-vi'?q.t.kanji:state.quizDir==='vi-jp'?q.t.meaning:state.quizDir==='kanji-hira'?q.t.kanji:q.t.hira;
         const optTxt = (o) => isL||state.quizDir==='jp-vi'?o.meaning:state.quizDir==='vi-jp'?o.kanji+' ('+o.hira+')':state.quizDir==='kanji-hira'?o.hira:o.kanji;
-        app.innerHTML = '<div class="max-w-xl mx-auto space-y-2.5"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.quizIdx+1)+'/'+state.quizQs.length+' · Điểm: <strong>'+state.quizScore+'</strong> · Streak: '+state.quizStreak+'</span>'+(state.quizPicked?'<button onclick="quizNext()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Câu tiếp →</button>':'')+'</div><div class="bg-white border border-slate-200 rounded-3xl p-5 text-center">'+(isL&&!state.quizPicked?'<button onclick="speakWordById(\\''+q.t.id+'\\')" class="px-5 h-11 rounded-xl bg-sky-600 text-white text-sm font-medium">♪ Nghe từ</button> <button onclick="speakWordById(\\''+q.t.id+'\\',0.72)" class="px-4 h-11 rounded-xl bg-slate-100 text-sm">0.7x</button>':'<p class="'+(state.quizDir==='vi-jp'?'text-2xl':'font-jp text-4xl')+' font-semibold">'+esc(prompt)+'</p><button onclick="speakWordById(\\''+q.t.id+'\\')" class="mt-3 px-4 h-9 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button>')+'</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o)=>{ let cls='bg-white border-slate-200'; if (state.quizPicked) cls=o.id===q.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.quizPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="quizAnswer(\\''+o.id+'\\')" class="min-h-[48px] px-4 rounded-2xl border text-left text-sm font-medium '+cls+'">'+esc(optTxt(o))+'</button>'; }).join('')+'</div>'+dirBar+'</div>' + subTabs;
+        const cleanH = (q.t.hira||'').replace(/[（(][^）)]*[）)]|\\[[^\\]]*\\]/g,'').trim();
+        const hintTxt = state.quizHintLevel===1 ? (cleanH.slice(0,1)+'...') : (state.quizHintLevel>=2 ? (cleanH.slice(0,Math.max(1,Math.ceil(cleanH.length/2)))+'...') : '');
+        const answerArea = isTypeHira
+          ? '<form onsubmit="event.preventDefault();'+(doneQ?'quizNext()':'quizCheckTyped()')+'" class="space-y-2">' +
+              '<input id="quizTypeIn" value="'+esc(state.quizTyped)+'" '+(doneQ?'disabled':'')+' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Gõ cách đọc bằng Hiragana..." class="w-full h-11 px-4 rounded-xl border bg-white border-slate-300 font-jp text-base sm:text-lg focus:outline-none focus:border-teal-500" />' +
+              (hintTxt && !doneQ ? '<p class="text-xs text-teal-700 px-1">Gợi ý: <span class="font-jp font-semibold">'+esc(hintTxt)+'</span></p>' : '') +
+              (!doneQ
+                ? '<div class="grid grid-cols-3 gap-2"><button type="button" onclick="quizShowHint()" class="h-10 rounded-xl bg-slate-100 text-slate-700 text-xs font-medium">Gợi ý</button><button type="button" onclick="quizGiveUp()" class="h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">Không nhớ</button><button type="submit" class="h-10 rounded-xl bg-teal-600 text-white text-sm font-semibold">Kiểm tra</button></div>'
+                : '<div class="p-2.5 rounded-xl border '+(state.quizTypedState==='correct'?'bg-emerald-50 border-emerald-200 text-emerald-900':'bg-rose-50 border-rose-200 text-rose-900')+' space-y-0.5 text-sm"><p class="font-semibold">'+(state.quizTypedState==='correct'?'Chính xác!':'Đáp án đúng:')+' <span class="font-jp text-base font-bold ml-1">'+esc(q.t.hira)+'</span></p><p class="text-xs opacity-80">'+esc(q.t.meaning)+'</p></div>') +
+            '</form>'
+          : '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+q.opts.map((o)=>{ let cls='bg-white border-slate-200'; if (state.quizPicked) cls=o.id===q.t.id?'bg-emerald-50 border-emerald-500':(o.id===state.quizPicked?'bg-rose-50 border-rose-500':'bg-slate-50 text-slate-400'); return '<button onclick="quizAnswer(\\''+o.id+'\\')" class="min-h-[44px] px-3.5 py-2 rounded-xl border text-left text-sm font-medium '+cls+'">'+esc(optTxt(o))+'</button>'; }).join('')+'</div>';
+        app.innerHTML = '<div class="max-w-xl mx-auto space-y-2"><div class="flex justify-between items-center gap-2 text-xs text-slate-600 tabular-nums px-1"><span>Câu '+(state.quizIdx+1)+'/'+state.quizQs.length+' · Điểm: <strong>'+state.quizScore+'</strong> · Streak: '+state.quizStreak+'</span>'+(doneQ?'<button onclick="quizNext()" class="px-3.5 h-8 rounded-lg bg-slate-900 text-white font-semibold">Câu tiếp →</button>':'')+'</div><div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 text-center">'+(isL&&!state.quizPicked?'<button onclick="speakWordById(\\''+q.t.id+'\\')" class="px-4 h-10 rounded-xl bg-sky-600 text-white text-sm font-medium">♪ Nghe từ</button> <button onclick="speakWordById(\\''+q.t.id+'\\',0.72)" class="px-3.5 h-10 rounded-xl bg-slate-100 text-sm">0.7x</button>':'<p class="'+(state.quizDir==='vi-jp'?'text-xl':'font-jp text-3xl sm:text-4xl')+' font-semibold">'+esc(prompt)+'</p>'+((isTypeHira&&!doneQ)?'<p class="mt-1.5 text-[11px] text-slate-400">Tự gõ cách đọc trước khi nghe phát âm</p>':'<button onclick="speakWordById(\\''+q.t.id+'\\')" class="mt-2 px-3.5 h-8 rounded-xl bg-sky-50 text-sky-700 text-xs font-medium">Phát âm</button>'))+'</div>'+answerArea+dirBar+readStyleBar+'</div>' + subTabs;
       } else if (state.mode === 'sentence') {
         const subTabs = '<div class="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl mt-4"><button onclick="setSentenceTab(\\'build\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='build'?'bg-white text-slate-900':'text-slate-600')+'">Sắp xếp câu</button><button onclick="setSentenceTab(\\'cloze\\')" class="h-9 rounded-lg text-xs font-semibold '+(state.sentenceTab==='cloze'?'bg-white text-slate-900':'text-slate-600')+'">Điền chỗ trống</button></div>';
         if (state.sentenceTab === 'cloze') {
@@ -889,7 +1114,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
     }
 
     document.getElementById('toggleFilterBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
-    document.getElementById('brandBtn').onclick = () => document.getElementById('filterPanel').classList.toggle('hidden');
+    document.getElementById('brandBtn').onclick = () => window.setMode('home');
     const themeBtn = document.getElementById('themeToggleBtn');
     const syncThemeBtn = () => {
       const dark = document.documentElement.classList.contains('dark');
@@ -930,7 +1155,7 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'jlpt-n2-tu-vung.html';
+  a.download = 'kaze-academy-n2.html';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -4,6 +4,7 @@ import {
   DailyStats,
   ErrorBookState,
   FilterStatus,
+  QuizDirection,
   SrsMap,
   SrsRating,
   StudyMode,
@@ -32,6 +33,7 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { ImportModal } from './components/ImportModal';
 import { ErrorBookModal } from './components/ErrorBookModal';
+import { HomeHub, HomeHubLaunchTarget } from './components/modes/HomeHub';
 import { FlashcardMode } from './components/modes/FlashcardMode';
 import { QuizMode } from './components/modes/QuizMode';
 import { MockExamMode } from './components/modes/MockExamMode';
@@ -46,6 +48,26 @@ import { ListMode } from './components/modes/ListMode';
 const PROGRESS_STORAGE_KEY = 'jlpt-n2-progress-v1';
 const CUSTOM_VOCAB_STORAGE_KEY = 'jlpt-n2-vocab-v2';
 const THEME_STORAGE_KEY = 'jlpt-n2-theme-v1';
+const LAST_MODE_STORAGE_KEY = 'jlpt-n2-last-mode-v1';
+
+const MODE_LABELS: Record<Exclude<StudyMode, 'home'>, string> = {
+  flashcard: 'Flashcard',
+  quiz: 'Quiz',
+  match: 'Nối từ',
+  sentence: 'Ghép câu',
+  memory: 'Lật hình',
+  list: 'Danh sách',
+};
+
+function loadLastStudyMode(): Exclude<StudyMode, 'home'> {
+  try {
+    const raw = localStorage.getItem(LAST_MODE_STORAGE_KEY);
+    if (raw && raw in MODE_LABELS) return raw as Exclude<StudyMode, 'home'>;
+  } catch {
+    // Ignore
+  }
+  return 'flashcard';
+}
 
 function loadThemeIsDark(): boolean {
   try {
@@ -85,8 +107,13 @@ function loadVocab(): VocabItem[] {
 
 export default function App() {
   const [vocabList, setVocabList] = useState<VocabItem[]>(loadVocab);
-  const [activeMode, setActiveMode] = useState<StudyMode>('flashcard');
+  const [activeMode, setActiveMode] = useState<StudyMode>('home');
+  const [lastStudyMode, setLastStudyMode] = useState<Exclude<StudyMode, 'home'>>(loadLastStudyMode);
   const [quizTab, setQuizTab] = useState<'mcq' | 'mock' | 'listen-speak' | 'speedrun'>('mcq');
+  const [quizLaunchKey, setQuizLaunchKey] = useState(0);
+  const [quizInitDir, setQuizInitDir] = useState<QuizDirection | undefined>(undefined);
+  const [quizInitReadingStyle, setQuizInitReadingStyle] = useState<'mcq' | 'type' | undefined>(undefined);
+  const [listenInitActivity, setListenInitActivity] = useState<'sentence-mcq' | 'dictation' | 'speaking' | undefined>(undefined);
   const [sentenceTab, setSentenceTab] = useState<'build' | 'cloze'>('build');
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -498,7 +525,87 @@ export default function App() {
   const handleChangeMode = (mode: StudyMode) => {
     stopSpeaking();
     setActiveMode(mode);
+    if (mode !== 'home') {
+      setLastStudyMode(mode);
+      try {
+        localStorage.setItem(LAST_MODE_STORAGE_KEY, mode);
+      } catch {
+        // Ignore
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleHomeLaunch = (target: HomeHubLaunchTarget['type']) => {
+    stopSpeaking();
+    switch (target) {
+      case 'flashcard':
+        handleChangeMode('flashcard');
+        break;
+      case 'flashcard-due':
+        setFilterStatus('due');
+        handleChangeMode('flashcard');
+        break;
+      case 'quiz-kanji-type':
+        setQuizInitDir('kanji-hira');
+        setQuizInitReadingStyle('type');
+        setQuizLaunchKey((k) => k + 1);
+        setQuizTab('mcq');
+        handleChangeMode('quiz');
+        break;
+      case 'quiz-mcq':
+        setQuizInitDir('jp-vi');
+        setQuizInitReadingStyle('mcq');
+        setQuizLaunchKey((k) => k + 1);
+        setQuizTab('mcq');
+        handleChangeMode('quiz');
+        break;
+      case 'mock':
+        setQuizTab('mock');
+        handleChangeMode('quiz');
+        break;
+      case 'listen-mcq':
+        setListenInitActivity('sentence-mcq');
+        setQuizLaunchKey((k) => k + 1);
+        setQuizTab('listen-speak');
+        handleChangeMode('quiz');
+        break;
+      case 'speaking':
+        setListenInitActivity('speaking');
+        setQuizLaunchKey((k) => k + 1);
+        setQuizTab('listen-speak');
+        handleChangeMode('quiz');
+        break;
+      case 'speedrun':
+        setQuizTab('speedrun');
+        handleChangeMode('quiz');
+        break;
+      case 'sentence-build':
+        setSentenceTab('build');
+        handleChangeMode('sentence');
+        break;
+      case 'sentence-cloze':
+        setSentenceTab('cloze');
+        handleChangeMode('sentence');
+        break;
+      case 'match':
+        handleChangeMode('match');
+        break;
+      case 'memory':
+        handleChangeMode('memory');
+        break;
+      case 'list':
+        handleChangeMode('list');
+        break;
+      case 'error-book':
+        setIsErrorBookOpen(true);
+        break;
+      case 'multi-lesson':
+        setIsMultiLessonMode(true);
+        setIsPanelOpen(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        break;
+    }
   };
 
   const handleImportVocab = (items: VocabItem[], replace: boolean) => {
@@ -568,7 +675,7 @@ export default function App() {
       : `Tất cả ${availableChapters.length} chương`;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F6FAFB]">
+    <div className="min-h-[100dvh] flex flex-col">
       <Header
         isPanelOpen={isPanelOpen}
         onTogglePanel={() => setIsPanelOpen((o) => !o)}
@@ -606,69 +713,106 @@ export default function App() {
         backupMessage={backupMessage}
         isDark={isDark}
         onToggleTheme={() => setIsDark((d) => !d)}
+        isHome={activeMode === 'home'}
+        onGoHome={() => handleChangeMode('home')}
       />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2.5 pb-24">
-        {/* Daily goal / SRS / Error Notebook compact strip */}
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-1.5 text-xs">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1 font-semibold text-amber-600 whitespace-nowrap tabular-nums">
-              <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-              {dailyStats.streak} ngày
-            </span>
-            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[160px]">
-              <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    dailyStats.reviewed >= dailyStats.goal ? 'bg-emerald-500' : 'bg-teal-500'
-                  }`}
-                  style={{
-                    width: `${Math.min(100, Math.round((dailyStats.reviewed / dailyStats.goal) * 100))}%`,
-                  }}
-                />
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 pt-2 pb-16">
+        {activeMode !== 'home' && (
+          <>
+            {/* Daily goal / SRS / Error Notebook compact strip */}
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-1 text-xs">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1 font-semibold text-amber-600 whitespace-nowrap tabular-nums">
+                  <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                  {dailyStats.streak} ngày
+                </span>
+                <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[160px]">
+                  <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        dailyStats.reviewed >= dailyStats.goal ? 'bg-emerald-500' : 'bg-teal-500'
+                      }`}
+                      style={{
+                        width: `${Math.min(100, Math.round((dailyStats.reviewed / dailyStats.goal) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-slate-600 font-medium tabular-nums whitespace-nowrap">
+                    {dailyStats.reviewed}/{dailyStats.goal}
+                  </span>
+                </div>
               </div>
-              <span className="text-slate-600 font-medium tabular-nums whitespace-nowrap">
-                {dailyStats.reviewed}/{dailyStats.goal}
-              </span>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsErrorBookOpen(true)}
+                  className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                    errorCount > 0
+                      ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  <BookX className="w-3 h-3" />
+                  <span>Sổ lỗi: {errorCount}</span>
+                </button>
+
+                {dueCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterStatus(filterStatus === 'due' ? 'all' : 'due');
+                      handleChangeMode('flashcard');
+                    }}
+                    className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                      filterStatus === 'due'
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+                    }`}
+                  >
+                    {filterStatus === 'due' ? 'Đang ôn' : `Cần ôn: ${dueCount}`}
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-400 whitespace-nowrap hidden sm:inline">
+                    {dailyStats.reviewed >= dailyStats.goal ? 'Đạt mục tiêu ✓' : 'Chưa đến hạn'}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsErrorBookOpen(true)}
-              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                errorCount > 0
-                  ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-              }`}
-            >
-              <BookX className="w-3 h-3" />
-              <span>Sổ lỗi: {errorCount}</span>
-            </button>
-
-            {dueCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterStatus(filterStatus === 'due' ? 'all' : 'due');
-                  setActiveMode('flashcard');
-                }}
-                className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                  filterStatus === 'due'
-                    ? 'bg-sky-600 text-white'
-                    : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
-                }`}
-              >
-                {filterStatus === 'due' ? 'Đang ôn' : `Cần ôn: ${dueCount}`}
-              </button>
-            ) : (
-              <span className="text-[11px] text-slate-400 whitespace-nowrap hidden sm:inline">
-                {dailyStats.reviewed >= dailyStats.goal ? 'Đạt mục tiêu ✓' : 'Chưa đến hạn'}
-              </span>
-            )}
-          </div>
-        </div>
+            {/* Quiet context subtitle */}
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <p className="truncate">
+                <span className="font-medium text-slate-700">{activeLessonLabel}</span>
+                <span aria-hidden="true" className="mx-1.5">·</span>
+                <span className="tabular-nums">{filteredWords.length} từ</span>
+                {activeMode === 'sentence' && (
+                  <>
+                    <span aria-hidden="true" className="mx-1.5">·</span>
+                    <span className="tabular-nums">{sentenceCount} câu ví dụ</span>
+                  </>
+                )}
+                {filterStatus !== 'all' && (
+                  <>
+                    <span aria-hidden="true" className="mx-1.5">·</span>
+                    <span>
+                      {filterStatus === 'due'
+                        ? 'Cần ôn hôm nay'
+                        : filterStatus === 'error'
+                        ? 'Sổ ghi lỗi'
+                        : filterStatus === 'hard'
+                        ? 'Từ khó ★'
+                        : filterStatus === 'mastered'
+                        ? 'Đã thuộc ✓'
+                        : 'Chưa thuộc'}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          </>
+        )}
 
         {/* Transient SRS / Error Notebook graduation feedback */}
         {notice && (
@@ -677,38 +821,24 @@ export default function App() {
           </div>
         )}
 
-        {/* Quiet context subtitle */}
-        <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-          <p className="truncate">
-            <span className="font-medium text-slate-700">{activeLessonLabel}</span>
-            <span aria-hidden="true" className="mx-1.5">·</span>
-            <span className="tabular-nums">{filteredWords.length} từ</span>
-            {activeMode === 'sentence' && (
-              <>
-                <span aria-hidden="true" className="mx-1.5">·</span>
-                <span className="tabular-nums">{sentenceCount} câu ví dụ</span>
-              </>
-            )}
-            {filterStatus !== 'all' && (
-              <>
-                <span aria-hidden="true" className="mx-1.5">·</span>
-                <span>
-                  {filterStatus === 'due'
-                    ? 'Cần ôn hôm nay'
-                    : filterStatus === 'error'
-                    ? 'Sổ ghi lỗi'
-                    : filterStatus === 'hard'
-                    ? 'Từ khó ★'
-                    : filterStatus === 'mastered'
-                    ? 'Đã thuộc ✓'
-                    : 'Chưa thuộc'}
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-
         <div className="animate-gentle-in" key={activeMode}>
+          {activeMode === 'home' && (
+            <HomeHub
+              totalWords={vocabList.length}
+              chapterCount={availableChapters.length}
+              lessonCount={availableLessons.length}
+              masteredCount={masteredCount}
+              dueCount={dueCount}
+              errorCount={errorCount}
+              dailyReviewed={dailyStats.reviewed}
+              dailyGoal={dailyStats.goal}
+              streak={dailyStats.streak}
+              lastModeLabel={MODE_LABELS[lastStudyMode]}
+              onContinue={() => handleChangeMode(lastStudyMode)}
+              onLaunch={handleHomeLaunch}
+            />
+          )}
+
           {activeMode === 'flashcard' && (
             <FlashcardMode
               words={filteredWords}
@@ -723,12 +853,15 @@ export default function App() {
           )}
 
           {activeMode === 'quiz' && (
-            <div className="space-y-4">
+            <div className="space-y-2.5">
               {quizTab === 'mcq' ? (
                 <QuizMode
+                  key={`mcq-${quizLaunchKey}`}
                   words={filteredWords}
                   allWords={vocabList}
                   hardSet={hardSet}
+                  initialDirection={quizInitDir}
+                  initialReadingStyle={quizInitReadingStyle}
                   onToggleHard={toggleHard}
                   onWordResult={handleWordResult}
                   onResetFilters={handleResetFilters}
@@ -745,8 +878,10 @@ export default function App() {
                 />
               ) : quizTab === 'listen-speak' ? (
                 <ListeningSpeakingMode
+                  key={`ls-${quizLaunchKey}`}
                   words={filteredWords}
                   allWords={vocabList}
+                  initialActivity={listenInitActivity}
                   onWordResult={handleWordResult}
                   onResetFilters={handleResetFilters}
                 />
@@ -758,10 +893,7 @@ export default function App() {
                 />
               )}
 
-              <div className="pt-2 border-t border-slate-200/70">
-                <p className="text-[11px] font-medium text-slate-400 text-center mb-1.5">
-                  Chế độ luyện tập
-                </p>
+              <div className="pt-1 border-t border-slate-200/60">
                 <div className="max-w-lg mx-auto grid grid-cols-4 gap-1 p-1 bg-slate-200/70 rounded-xl">
                   <button
                     type="button"
@@ -770,7 +902,7 @@ export default function App() {
                       setQuizTab('mcq');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[38px] min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       quizTab === 'mcq'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -785,7 +917,7 @@ export default function App() {
                       setQuizTab('mock');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[38px] min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       quizTab === 'mock'
                         ? 'bg-white text-teal-700 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -800,7 +932,7 @@ export default function App() {
                       setQuizTab('listen-speak');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[38px] min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       quizTab === 'listen-speak'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -815,7 +947,7 @@ export default function App() {
                       setQuizTab('speedrun');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[38px] min-w-0 px-0.5 sm:px-2 rounded-lg text-[10.5px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       quizTab === 'speedrun'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -837,7 +969,7 @@ export default function App() {
           )}
 
           {activeMode === 'sentence' && (
-            <div className="space-y-4">
+            <div className="space-y-2.5">
               {sentenceTab === 'build' ? (
                 <SentenceBuilderMode
                   words={filteredWords}
@@ -855,10 +987,7 @@ export default function App() {
                 />
               )}
 
-              <div className="pt-2 border-t border-slate-200/70">
-                <p className="text-[11px] font-medium text-slate-400 text-center mb-1.5">
-                  Dạng bài câu
-                </p>
+              <div className="pt-1 border-t border-slate-200/60">
                 <div className="max-w-sm mx-auto grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl">
                   <button
                     type="button"

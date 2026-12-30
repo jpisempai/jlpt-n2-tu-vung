@@ -12,6 +12,7 @@ import {
   Check,
   Sun,
   Moon,
+  Home,
 } from 'lucide-react';
 import { FilterStatus } from '../types';
 
@@ -66,6 +67,8 @@ interface HeaderProps {
   backupMessage: { type: 'ok' | 'error'; text: string } | null;
   isDark: boolean;
   onToggleTheme: () => void;
+  isHome: boolean;
+  onGoHome: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -105,6 +108,8 @@ export const Header: React.FC<HeaderProps> = ({
   backupMessage,
   isDark,
   onToggleTheme,
+  isHome,
+  onGoHome,
 }) => {
   const backupInputRef = React.useRef<HTMLInputElement>(null);
   const goalOptions = [10, 20, 30, 50];
@@ -133,32 +138,40 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   return (
-    <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-slate-200/80">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-lg border-b border-slate-200/75">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-2 sm:gap-4">
         <button
           type="button"
-          onClick={onTogglePanel}
-          className="text-[17px] md:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-md"
+          onClick={onGoHome}
+          aria-label="Về trang chủ Kaze Academy N2"
+          className="flex items-center gap-2 text-[15px] sm:text-[17px] font-display font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-xl pr-1"
         >
-          N2 Từ Vựng
+          <span className="kaze-brand-mark w-7 h-7 rounded-lg text-white font-jp font-bold text-sm flex items-center justify-center shrink-0">
+            風
+          </span>
+          <span className={isHome ? 'inline' : 'hidden sm:inline'}>Kaze Academy N2</span>
+          {!isHome && <span className="sm:hidden">Kaze N2</span>}
+          {!isHome && <Home className="w-3.5 h-3.5 text-teal-600 shrink-0 ml-0.5" />}
         </button>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap hidden sm:inline">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap hidden sm:inline mr-1">
             {masteredCount}/{totalCount} đã thuộc
             {hasActiveFilters ? ` · ${filteredCount} lọc` : ''}
           </span>
-          <span className="text-[11px] font-medium text-slate-500 tabular-nums whitespace-nowrap sm:hidden">
-            {masteredCount}/{totalCount}
-            {hasActiveFilters ? ` · ${filteredCount}` : ''}
-          </span>
+          {!isHome && (
+            <span className="text-[11px] font-medium text-slate-500 tabular-nums whitespace-nowrap sm:hidden mr-0.5">
+              {masteredCount}/{totalCount}
+              {hasActiveFilters ? ` · ${filteredCount}` : ''}
+            </span>
+          )}
 
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
             title={isDark ? 'Giao diện sáng' : 'Giao diện tối'}
-            className="min-h-[38px] min-w-[38px] md:min-h-[40px] md:min-w-[40px] rounded-lg bg-slate-100/90 text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+            className="min-h-[38px] min-w-[38px] rounded-xl bg-slate-100/90 text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-amber-500 shrink-0" />
@@ -172,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onTogglePanel}
             aria-expanded={isPanelOpen}
             aria-label={isPanelOpen ? 'Ẩn bộ lọc và tìm kiếm' : 'Mở bộ lọc và tìm kiếm'}
-            className={`min-h-[38px] md:min-h-[40px] px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+            className={`min-h-[36px] md:min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
               isPanelOpen || hasActiveFilters
                 ? 'bg-teal-50 text-teal-700 border border-teal-200/80'
                 : 'bg-slate-100/90 text-slate-700 hover:bg-slate-200/70'

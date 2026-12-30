@@ -39,6 +39,8 @@ interface ExamQuestion {
   blankText?: string;
   fullJp?: string;
   fullVi?: string;
+  starPrefix?: string; // fixed sentence text before the 4 blanks
+  starSuffix?: string; // fixed sentence text after the 4 blanks
   starChunks?: string[]; // correct 4-chunk order
   starIndex?: number;
   options: { id: string; label: string }[]; // 4 options
@@ -126,20 +128,24 @@ function generateExam(
     const targetCount = baseCount + (sIdx < remainder ? 1 : 0);
     if (targetCount <= 0) return;
 
-    const kanjiPool = shuffleArray(
-      words.filter((w) => w.kanji !== w.hira && /[\u4e00-\u9faf\u3005]/.test(w.kanji))
-    );
+    const isKanjiWord = (item: VocabItem) =>
+      item.kanji.trim() !== item.hira.trim() &&
+      /[\u4e00-\u9faf\u3400-\u4dbf\uf900-\ufaff\u3005]/.test(item.kanji);
+    const kanjiPool = shuffleArray(words.filter(isKanjiWord));
+    const allKanjiPool = fallbackPool.filter(isKanjiWord);
 
     if (section === 'kanji-hira' || section === 'hira-kanji') {
-      const candidates = kanjiPool.length >= targetCount ? kanjiPool : shuffleArray(
-        fallbackPool.filter((w) => w.kanji !== w.hira && /[\u4e00-\u9faf\u3005]/.test(w.kanji))
-      );
+      const candidates = kanjiPool.length >= targetCount ? kanjiPool : shuffleArray(allKanjiPool);
       const preferred = candidates.filter((w) => !usedTargetIds.has(w.id));
       const chosen = (preferred.length >= targetCount ? preferred : candidates).slice(0, targetCount);
 
       chosen.forEach((w, idx) => {
         usedTargetIds.add(w.id);
-        const dist = pickDistractorWords(w, words, fallbackPool);
+        const dist = pickDistractorWords(
+          w,
+          kanjiPool.length >= 4 ? kanjiPool : allKanjiPool,
+          allKanjiPool
+        );
         const opts = shuffleArray([w, ...dist]).map((item) => ({
           id: item.id,
           label: section === 'kanji-hira' ? item.hira : item.kanji,
@@ -213,22 +219,33 @@ function generateExam(
       });
     } else if (section === 'star') {
       const buildStarPool = (src: VocabItem[]) => {
-        const list: { target: VocabItem; jp: string; vi: string; chunks: string[]; starIndex: number }[] = [];
+        const list: {
+          target: VocabItem;
+          jp: string;
+          vi: string;
+          prefix: string;
+          chunks: string[];
+          suffix: string;
+          starIndex: number;
+        }[] = [];
         src.forEach((w) => {
-          if (w.tokens && w.tokens.length >= 4) {
+          if (w.tokens && w.tokens.length >= 5) {
             const st = buildStarChunks(w.tokens);
             if (st) list.push({ target: w, jp: w.exampleJp, vi: w.exampleVi, ...st });
           }
           if (w.extraExamples) {
             w.extraExamples.forEach((ex) => {
-              if (ex.tokens && ex.tokens.length >= 4) {
+              if (ex.tokens && ex.tokens.length >= 5) {
                 const st = buildStarChunks(ex.tokens);
                 if (st) list.push({ target: w, jp: ex.jp, vi: ex.vi, ...st });
               }
             });
           }
         });
-        return shuffleArray(list);
+        // Strongly prefer sentences that have BOTH fixed prefix AND suffix (classic JLPT N2)
+        const withBoth = shuffleArray(list.filter((item) => item.prefix && item.suffix));
+        const rest = shuffleArray(list.filter((item) => !item.prefix || !item.suffix));
+        return [...withBoth, ...rest];
       };
 
       let sPool = buildStarPool(words);
@@ -253,6 +270,8 @@ function generateExam(
           target: ex.target,
           fullJp: ex.jp,
           fullVi: ex.vi,
+          starPrefix: ex.prefix,
+          starSuffix: ex.suffix,
           starChunks: ex.chunks,
           starIndex: ex.starIndex,
           options: opts,
@@ -750,30 +769,36 @@ export const MockExamMode: React.FC<MockExamModeProps> = ({
             </p>
           </div>
         ) : (
-          <div className="py-2 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 font-jp text-lg sm:text-xl">
+          <div className="py-2 space-y-3">
+            <div className="font-jp text-lg sm:text-xl leading-loose text-slate-900 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2">
+              {currentQ.starPrefix && (
+                <span className="font-medium">{currentQ.starPrefix}</span>
+              )}
               {[0, 1, 2, 3].map((slot) => {
                 const isStar = slot === currentQ.starIndex;
                 return (
                   <span
                     key={slot}
-                    className={`min-w-[68px] px-3 h-11 rounded-xl border-2 border-dashed flex items-center justify-center text-sm font-semibold ${
+                    className={`inline-flex items-center justify-center min-w-[54px] sm:min-w-[66px] px-2 h-9 border-b-2 text-sm sm:text-base font-semibold ${
                       isStar
-                        ? 'border-amber-400 bg-amber-50 text-amber-800'
-                        : 'border-slate-300 bg-slate-50 text-slate-400'
+                        ? 'border-amber-500 bg-amber-50 text-amber-800 rounded-t-lg'
+                        : 'border-slate-400 text-slate-300'
                     }`}
                   >
                     {isStar
                       ? picked
                         ? `★ ${currentQ.options.find((o) => o.id === picked)?.label ?? ''}`
                         : '★'
-                      : slot + 1}
+                      : '　'}
                   </span>
                 );
               })}
+              {currentQ.starSuffix && (
+                <span className="font-medium">{currentQ.starSuffix}</span>
+              )}
             </div>
             <p className="text-xs text-slate-500 text-center">
-              Chọn 1 trong 4 mảnh dưới đây sẽ đứng đúng ở vị trí <strong>★</strong>:
+              Sắp xếp 4 mảnh vào chỗ trống và chọn mảnh đứng đúng ở vị trí <strong>★</strong>:
             </p>
           </div>
         )}
