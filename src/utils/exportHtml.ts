@@ -385,8 +385,74 @@ export function downloadStandaloneHtml(vocab: VocabItem[]): void {
         const p = a.play(); if (p && p.catch) p.catch(() => fin(false));
       });
     }
+    function cleanTtsAnnotations(raw) {
+      let s = String(raw == null ? '' : raw).trim();
+      if (!s) return '';
+      s = s.replace(/[（(]\\s*[〜～~]\\s*ない\\s*[）)]/g, '');
+      s = s.replace(/[（(](?:替|足下|か|あしもと)[）)]/g, '');
+      s = s.replace(/^[（(]([^）)]+)[）)]/, '$1');
+      s = s.replace(/\\[な\\/に\\]/g, 'に');
+      s = s.replace(/い\\/ゆき/g, 'いき');
+      s = s.replace(/\\[([^\\]]+)\\]/g, '$1');
+      s = s.replace(/^[〜～~]+|[〜～~]+$/g, '');
+      return s.trim();
+    }
+    const WORD_TTS_OVERRIDES = {
+      '市場': 'いちば', '大家': 'おおや', '一日': 'いちにち', '今日': 'こんにち', '角': 'かど',
+      '後日': 'ごじつ', '一時': 'いちじ', '生物': 'せいぶつ', '工夫': 'くふう', '大半': 'たいはん',
+      '大した': 'たいした', '大いに': 'おおいに', '人手': 'ひとで', '人柄': 'ひとがら', '街': 'まち',
+      '手前': 'てまえ', '日差し': 'ひざし', '上回る': 'うわまわる', '下回る': 'したまわる',
+      '納める': 'おさめる', '治める': 'おさめる', '替える': 'かえる', '切る': 'きる', '切れる': 'きれる',
+      '限る': 'かぎる', '携わる': 'たずさわる', '備える': 'そなえる', '間': 'ま', '問': 'ま',
+      '生': 'なま', '便': 'びん', '公': 'おおやけ', '器': 'うつわ', '品': 'ひん', '仲': 'なか',
+      '奥': 'おく', '元': 'もと', '縁': 'えん', '行方': 'ゆくえ', '気味': 'ぎみ', '方': 'かた', '辛い': 'からい'
+    };
+    const WORD_HIRA_MAP = Object.assign({}, WORD_TTS_OVERRIDES);
+    VOCAB.forEach((w) => {
+      const k = cleanTtsAnnotations(w.kanji || '');
+      const h = cleanTtsAnnotations(w.hira || '');
+      if (k && h) WORD_HIRA_MAP[k] = h;
+    });
+    const TTS_PHRASE_FIXES = [
+      [/後日決めましょう/g, 'ごじつ、きめましょう'],
+      [/後日(?=[\\u4E00-\\u9FFF])/g, 'ごじつ、'],
+      [/毎朝(?=欠か)/g, '毎朝、'],
+      [/毎日(?=続|献立|勉強|残業|一生懸命)/g, '毎日、'],
+      [/毎年(?=寄付|業績)/g, '毎年、'],
+      [/毎晩(?=寝|居酒屋)/g, '毎晩、'],
+      [/毎週(?=月曜)/g, '毎週、'],
+      [/一度(?=検査|目が)/g, '一度、'],
+      [/直接(?=買)/g, '直接、'],
+      [/突然(?=声|雨)/g, '突然、'],
+      [/翌朝(?=[は、。])/g, 'よくあさ'],
+      [/前日に/g, 'ぜんじつに'],
+      [/休日出勤/g, 'きゅうじつしゅっきん'],
+      [/明日退職/g, 'あした、たいしょく'],
+      [/昨日試験/g, 'きのう、しけん'],
+      [/外国の市場/g, '外国のいちば'],
+      [/次の角で/g, '次のかどで'],
+      [/今日の世界/g, 'こんにちの世界'],
+      [/一日中/g, 'いちにちじゅう'],
+      [/一日(?=の大半|に何度も|の学習|過ごして)/g, 'いちにち'],
+      [/少し[間問]がある/g, '少しまがある'],
+      [/生で食べ/g, 'なまで食べ'],
+      [/午後の便/g, '午後のびん'],
+      [/公の場/g, 'おおやけの場'],
+      [/美しい器で/g, '美しいうつわで'],
+      [/で一時、/g, 'でいちじ、'],
+      [/逃げた車の行方/g, '逃げた車のゆくえ'],
+      [/空間を広く見せる工夫/g, '空間を広く見せるくふう'],
+      [/工夫すれば/g, 'くふうすれば']
+    ];
+    function prepareTtsText(raw) {
+      let s = cleanTtsAnnotations(raw);
+      if (!s) return '';
+      if (Object.prototype.hasOwnProperty.call(WORD_HIRA_MAP, s)) return WORD_HIRA_MAP[s];
+      for (const [pat, rep] of TTS_PHRASE_FIXES) s = s.replace(pat, rep);
+      return s.replace(/、{2,}/g, '、').trim();
+    }
     async function speak(text, rate) {
-      const q = String(text||'').trim(); if (!q) return; stopAudio(); const tok = state.ttsToken, enc = encodeURIComponent(q);
+      const q = prepareTtsText(text); if (!q) return; stopAudio(); const tok = state.ttsToken, enc = encodeURIComponent(q);
       if (await tryUrl('https://translate.google.com/translate_tts?ie=UTF-8&tl=ja&client=tw-ob&q=' + enc, tok, rate)) return;
       if (tok !== state.ttsToken) return;
       if (await tryUrl('https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=ja&client=gtx&q=' + enc, tok, rate)) return;

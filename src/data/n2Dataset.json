@@ -4849,7 +4849,7 @@
     "meaning": "Viện lý do",
     "pos": "Từ vựng N2",
     "note": "",
-    "exampleJp": "試験勉強を口実にして、彼女と図書馆で会った。",
+    "exampleJp": "試験勉強を口実にして、彼女と図書館で会った。",
     "exampleVi": "Viện lý do học thi, tôi đã gặp cô ấy tại thư viện.",
     "tokens": [
       {
@@ -4870,7 +4870,7 @@
         "isParticle": true
       },
       {
-        "text": "図書馆"
+        "text": "図書館"
       },
       {
         "text": "で",
@@ -6388,7 +6388,7 @@
     "lessonNum": 5,
     "lessonTitle": "Mối quan hệ xấu đi",
     "kanji": "仲間外れ",
-    "hira": "なかまはず",
+    "hira": "なかまはずれ",
     "hanViet": "",
     "meaning": "Lẻ loi, không có bạn",
     "pos": "Từ vựng N2",
@@ -8631,7 +8631,7 @@
     "meaning": "Không gian",
     "pos": "Từ vựng N2",
     "note": "",
-    "exampleJp": "この部屋は、空間絋俔せる工夫をしている。",
+    "exampleJp": "この部屋は、空間を広く見せる工夫をしている。",
     "exampleVi": "Căn phòng này có công dụng để cho thấy không gian rộng rãi.",
     "tokens": [
       {
@@ -8645,7 +8645,10 @@
         "isParticle": true
       },
       {
-        "text": "空間絋俔せる"
+        "text": "空間を"
+      },
+      {
+        "text": "広く見せる"
       },
       {
         "text": "工夫"
@@ -14734,13 +14737,13 @@
     "lesson": 31,
     "lessonNum": 1,
     "lessonTitle": "Buổi sáng",
-    "kanji": "問",
+    "kanji": "間",
     "hira": "ま",
     "hanViet": "",
     "meaning": "Thời gian, khoảng trống",
     "pos": "Từ vựng N2",
     "note": "",
-    "exampleJp": "出かけるまでに少し問がある。",
+    "exampleJp": "出かけるまでに少し間がある。",
     "exampleVi": "Có chút thời gian trống cho đến khi ra ngoài.",
     "tokens": [
       {
@@ -14758,7 +14761,7 @@
         "text": "少し"
       },
       {
-        "text": "問"
+        "text": "間"
       },
       {
         "text": "が",
@@ -15261,11 +15264,11 @@
     "meaning": "Hầu như",
     "pos": "Từ vựng N2",
     "note": "",
-    "exampleJp": "ほぼ每日、彼にSNSでメッセージを送る。",
+    "exampleJp": "ほぼ毎日、彼にSNSでメッセージを送る。",
     "exampleVi": "Hầu như mỗi ngày, tôi đều gửi tin nhắn SNS cho anh ấy.",
     "tokens": [
       {
-        "text": "ほぼ每日、"
+        "text": "ほぼ毎日、"
       },
       {
         "text": "彼"
@@ -26453,7 +26456,7 @@
     "lessonNum": 2,
     "lessonTitle": "Học tập",
     "kanji": "効率的な",
-    "hira": "こうりつてき",
+    "hira": "こうりつてきな",
     "hanViet": "",
     "meaning": "Một cách hiệu quả",
     "pos": "Từ vựng N2",
@@ -27540,7 +27543,7 @@
     "lessonNum": 3,
     "lessonTitle": "Thi cử",
     "kanji": "考え込む",
-    "hira": "かんがえこみ",
+    "hira": "かんがえこむ",
     "hanViet": "",
     "meaning": "Suy nghĩ (một cách tập trung, chăm chú)",
     "pos": "Từ vựng N2",
@@ -28350,7 +28353,7 @@
     "lessonNum": 4,
     "lessonTitle": "Đại học & Cao học",
     "kanji": "取り組む",
-    "hira": "とりくみ",
+    "hira": "とりくむ",
     "hanViet": "",
     "meaning": "Nỗ lực, bắt tay (làm gì đó), đưa vào",
     "pos": "Từ vựng N2",
@@ -41010,7 +41013,7 @@
     "lessonNum": 4,
     "lessonTitle": "Sách",
     "kanji": "忠実な",
-    "hira": "ちゅうじつ",
+    "hira": "ちゅうじつな",
     "hanViet": "",
     "meaning": "Trung thực, trung thành",
     "pos": "Từ vựng N2",
@@ -41993,7 +41996,7 @@
     "lessonNum": 5,
     "lessonTitle": "Sở thích & Ý thích",
     "kanji": "本格的な",
-    "hira": "ほんかくてき",
+    "hira": "ほんかくてきな",
     "hanViet": "",
     "meaning": "Một cách thực thụ",
     "pos": "Từ vựng N2",
@@ -45135,7 +45138,7 @@
     "lessonNum": 3,
     "lessonTitle": "Thiên nhiên",
     "kanji": "透明な",
-    "hira": "とうめい",
+    "hira": "とうめいな",
     "hanViet": "",
     "meaning": "Trong suốt",
     "pos": "Từ vựng N2",
@@ -60662,7 +60665,7 @@
     "meaning": "Tính nóng nảy, nóng nảy",
     "pos": "Tính từ な",
     "note": "",
-    "exampleJp": "すぐに怒る短気な人とは偫合えない。",
+    "exampleJp": "すぐに怒る短気な人とは付き合えない。",
     "exampleVi": "Tôi không thể giao tiếp với người tính khí nóng nảy, hay giận.",
     "tokens": [
       {
@@ -60686,7 +60689,7 @@
         "isParticle": true
       },
       {
-        "text": "偫合えない。"
+        "text": "付き合えない。"
       }
     ]
   },
@@ -64140,7 +64143,7 @@
     "lessonNum": 1,
     "lessonTitle": "Thành ngữ: Tâm trạng",
     "kanji": "気が重い",
-    "hira": "きかおもい",
+    "hira": "きがおもい",
     "hanViet": "",
     "meaning": "Cảm thấy chán nản, nặng nề",
     "pos": "Từ vựng N2",
